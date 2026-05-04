@@ -12,6 +12,12 @@
 .swiftpm/
 migrate_working_dir/
 .env
+.dart_tool/
+.pub-cache/
+.idea/
+.vscode/
+*.jks
+key.properties
 
 # IntelliJ related
 *.iml
