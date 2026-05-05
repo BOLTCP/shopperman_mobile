@@ -66,6 +66,12 @@ class _LoginPageState extends State<LoginPage> {
       setState(() => _isLoading = true);
       
       try {
+
+        final authUser = await Supabase.instance.client.auth.signInWithPassword(
+          email: _loginNameController.text,
+          password: _passwordController.text,
+        );
+
         final profile = await Supabase.instance.client
         .from('profiles')
         .select()
@@ -90,7 +96,7 @@ class _LoginPageState extends State<LoginPage> {
           }
         }
       } catch (e) {
-        print(e);
+        debugPrint('Login error: $e');
       }
     }
   }

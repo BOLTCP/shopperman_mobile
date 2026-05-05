@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl_phone_number_input/intl_phone_number_input.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class PersonalInformation extends StatefulWidget {
@@ -17,6 +18,8 @@ class _PersonalInformationState extends State<PersonalInformation> {
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _addressController = TextEditingController();
   final TextEditingController _surNameController = TextEditingController();
+  String? errorMessage;
+  String? successMessage;
 
   Future<void> fetchData() async {
     try {
@@ -25,10 +28,12 @@ class _PersonalInformationState extends State<PersonalInformation> {
         .select()
         .eq('uuid', widget.userUuid)
         .maybeSingle();
+        print(data);
       setState(() {
         profile = data;
         _phoneController.text = data?['phone_number'] ?? '';
         _addressController.text = data?['address'] ?? '';
+        _surNameController.text = data?['surname'] ?? '';
       });
 
       final emailData = Supabase.instance.client.auth.currentUser?.email;
@@ -37,6 +42,29 @@ class _PersonalInformationState extends State<PersonalInformation> {
       });
     } catch (e) {
       debugPrint(e.toString());
+    }
+  }
+
+  Future<void> _saveChanges() async {
+    print('here');
+    try {
+      final saveInfo = await Supabase.instance.client
+        .from('profiles')
+        .update({
+          'surname': _surNameController.text,
+          'phone_number': _phoneController.text,
+          'address': _addressController.text,
+        })
+        .eq('uuid', profile?['uuid'])
+        .select();
+      final savePhoneToAuthUser = await Supabase.instance.client.auth.updateUser(
+        UserAttributes(
+          phone: _phoneController.text,
+        ),
+      );
+
+    } catch (e) {
+      print(e);
     }
   }
 
@@ -116,7 +144,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
                     spacing: 12,
                     children: [
                       Text(
-                        _surNameController.text ?? 'Овог оруулаагүй',
+                        _surNameController.text,
                         style: const TextStyle(
                           fontSize: 16,
                           color: Colors.grey, 
@@ -140,20 +168,52 @@ class _PersonalInformationState extends State<PersonalInformation> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      foregroundColor: Colors.white,
-                      iconSize: 30,
-                      textStyle: const TextStyle(fontSize: 18),
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _isEditing = !_isEditing;
-                      });
-                    },
-                    icon: Icon(_isEditing ? Icons.save : Icons.edit),
-                    label: Text(_isEditing ? 'Хадгалах' : 'Засах'),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 10,
+                    children: [
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          iconSize: 30,
+                          textStyle: const TextStyle(fontSize: 18),
+                        ),
+                        onPressed: () {
+                          if (_isEditing == true) {
+                            _saveChanges();
+                          }
+                          setState(() {
+                            _isEditing = !_isEditing;
+                          });
+                        },
+                        icon: Icon(_isEditing ? Icons.save : Icons.edit),
+                        label: Text(_isEditing ? 'Хадгалах' : 'Засах'),
+                      ),
+                      if (_isEditing)
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.grey[500],
+                            foregroundColor: Colors.white,
+                            iconSize: 30,
+                            textStyle: const TextStyle(fontSize: 18),
+                          ),
+                          onPressed: () {
+                            if (_isEditing == true) {
+                              _saveChanges();
+                            }
+                            setState(() {
+                              _isEditing = !_isEditing;
+                            });
+                          },
+                          icon: Icon(Icons.cancel),
+                          label: Text('Цуцлах'),
+                        ) 
+                      else
+                        const SizedBox.shrink(),
+                    ],
                   ),
                 ],
               ),
@@ -190,18 +250,32 @@ class _PersonalInformationState extends State<PersonalInformation> {
               ],
             ),
             Card(
-              child: _isEditing
+              child: _isEditing == true
                   ? Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: TextField(
-                        controller: _phoneController,
-                        decoration: const InputDecoration(
-                          labelText: 'Утас',
+                    padding: const EdgeInsets.only(left: 24, right: 24, top: 8, bottom: 8),
+                    child: InternationalPhoneNumberInput(
+                        inputDecoration: const InputDecoration(
+                          labelText: 'Утасны дугаар',
                           prefixIcon: Icon(Icons.phone),
                           border: OutlineInputBorder(),
                         ),
+                        onInputChanged: (PhoneNumber number) {
+                          setState(() {
+                            _phoneController.text = number.phoneNumber ?? '';
+                          });
+                        },
+                        selectorConfig: const SelectorConfig(
+                          selectorType: PhoneInputSelectorType.BOTTOM_SHEET, 
+                          showFlags: true,
+                          useEmoji: true, 
+                        ),
+                        ignoreBlank: false,
+                        autoValidateMode: AutovalidateMode.onUserInteraction,
+                        selectorTextStyle: const TextStyle(fontSize: 16),
+                        initialValue: PhoneNumber(isoCode: 'MN'),
+                        formatInput: true,
                       ),
-                    )
+                  )
                   : ListTile(
                       leading: const Icon(Icons.phone),
                       title: const Text('Утас'),
@@ -273,6 +347,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
                 },
               ),
             ),
+            const SizedBox(height: 80),
           ],
         ),
       ),
