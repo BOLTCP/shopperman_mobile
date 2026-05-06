@@ -80,7 +80,7 @@ class _LoginPageState extends State<LoginPage> {
         ).timeout(const Duration(seconds: 10)).catchError((error) {
           setState(() => _isLoading = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Алдаа: $error')),
+            SnackBar(content: Text('Алдаа: ${error.statusCode == '400' ? 'Нэвтрэх нэр эсвэл нууц үг буруу байна' : 'Алдаа: ${error.statusCode}'}')),
           );
         });
 
@@ -217,24 +217,31 @@ class _LoginPageState extends State<LoginPage> {
                           border: Border.all(color: Colors.black),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Row(
-                          children: [
-                            Checkbox(
-                              checkColor: const Color(0xFF0188D1),
-                              fillColor: WidgetStateProperty.all(const Color(0xFFFFFFFF)),
-                              side: const BorderSide(color: Colors.black),
-                              value: _rememberMe,
-                              onChanged: (value) {
-                                setState(() {
-                                  _rememberMe = value ?? false;
-                                });
-                              },
-                            ),
-                            const Padding(
-                              padding: EdgeInsets.only(right: 12.0),
-                              child: Text('Намайг санах'),
-                            ),
-                          ],
+                        child: GestureDetector(
+                          onTap: () {
+                            setState(() {
+                              _rememberMe = !_rememberMe;
+                            });
+                          },
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                checkColor: const Color(0xFF0188D1),
+                                fillColor: WidgetStateProperty.all(const Color(0xFFFFFFFF)),
+                                side: const BorderSide(color: Colors.black),
+                                value: _rememberMe,
+                                onChanged: (value) {
+                                  setState(() {
+                                    _rememberMe = value ?? false;
+                                  });
+                                },
+                              ),
+                              const Padding(
+                                padding: EdgeInsets.only(right: 12.0),
+                                child: Text('Намайг санах'),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                       const SizedBox(height: 16),

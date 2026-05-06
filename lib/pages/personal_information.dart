@@ -331,7 +331,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
                       spacing: 8,
                       children: [
                         Text(
-                          profile?['surname'] ?? 'Овог байхгүй',
+                          profile?['surname'] ?? 'Овог:',
                           style: const TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,

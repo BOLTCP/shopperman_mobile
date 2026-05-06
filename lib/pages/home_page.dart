@@ -526,12 +526,21 @@ class _ProfilePageState extends State<ProfilePage> {
 
       final response = await Supabase.instance.client.storage
         .from('avatars')
-        .createSignedUrl('${user.id}/profile.jpg', 60);
+        .createSignedUrl('${user.id}/profile.jpg', 60).timeout(const Duration(seconds: 5)).catchError((error) {
+          if (error.statusCode == 404) {
+            setState(() {
+              _pfpUrl = null;
+              _pfpLoading = false;
+            });
+            return '';
+          }
+          return '';
+        });
 
       debugPrint(response.toString());
 
       setState(() {
-        _pfpLoading = !_pfpLoading;
+        _pfpLoading = false;
       });
 
       if (!mounted) return;
@@ -540,6 +549,66 @@ class _ProfilePageState extends State<ProfilePage> {
       });
     } catch (e) {
       debugPrint('Error fetching PFP: $e');
+    }
+  }
+  
+  Future<void> _showDeleteConfirmation() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Бүртгэл устгах'),
+        content: const Text('Та өөрийн бүртгэлийг бүр мөсөн устгахдаа итгэлтэй байна уу? Энэ үйлдлийг буцаах боломжгүй.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Үгүй'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Устгах'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        
+        if (widget.userUuid != null) {
+          try {
+            await Supabase.instance.client
+                .from('user_delete_requests')
+                .insert({'user_uuid': widget.userUuid});
+
+            await Supabase.instance.client
+              .from('profiles')
+              .delete()
+              .eq('uuid', widget.userUuid!);
+
+            await Supabase.instance.client.storage.from('avatars').remove(['${widget.userUuid}/profile.jpg']);
+
+            await Supabase.instance.client.auth.signOut();
+            
+            debugPrint("Account deletion requested.");
+          } catch (e) {
+            debugPrint("Error requesting deletion: $e");
+          }
+        }
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Бүртгэл амжилттай устгагдлаа')),
+          );
+          context.go('/login');
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Алдаа гарлаа: $e')),
+          );
+        }
+      }
     }
   }
 
@@ -614,7 +683,9 @@ class _ProfilePageState extends State<ProfilePage> {
             title: const Text('Хувийн мэдээлэл'),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
-              context.push('/profile', extra: widget.userUuid);
+              context.push('/profile', extra: widget.userUuid).then((_) {
+                _fetchPfp();
+              });
             },
           ),
           ListTile(
@@ -631,6 +702,13 @@ class _ProfilePageState extends State<ProfilePage> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
               // TODO: Navigate to order history
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete),
+            title: const Text('Бүртгэл устгах'),
+            onTap: () {
+              _showDeleteConfirmation();
             },
           ),
           ListTile(

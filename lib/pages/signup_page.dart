@@ -127,6 +127,12 @@ class _SignupPageState extends State<SignupPage> {
   }
 
   Future<void> handleAuth() async {
+    if (_passwordController.text != _confirmPasswordController.text) {
+      setState(() {
+        _errorMessage = 'Нууц үг таарахгүй байна.';
+      });
+      return;
+    }
     try {
       final authResponse = await Supabase.instance.client.auth.signUp(
       email: _emailController.text,
@@ -138,12 +144,6 @@ class _SignupPageState extends State<SignupPage> {
         });
         return;
       } else {
-        /*
-        final authConfirmed = await showConfirmationDialog(authResponse.user?.email);
-        if (authConfirmed == true) {
-          handleSignup(authResponse.user?.id);
-        }
-        */
         handleSignup(authResponse.user?.id);
       }
     } catch (e) {
@@ -191,10 +191,13 @@ class _SignupPageState extends State<SignupPage> {
                   const SizedBox(height: 32),
                   TextFormField(
                     controller: _nameController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Color(0xFF0188D1)),
+                      ),
                       labelText: 'Нэр',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.person),
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.person,color:Color(0xFF0188D1)),
                     ),
                     keyboardType: TextInputType.text,
                     validator: (value) {
@@ -210,10 +213,13 @@ class _SignupPageState extends State<SignupPage> {
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _emailController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Color(0xFF0188D1)),
+                      ),
                       labelText: 'И-мэйл',
-                      border: OutlineInputBorder(),
-                      prefixIcon: Icon(Icons.email),
+                      border: const OutlineInputBorder(),
+                      prefixIcon: const Icon(Icons.email, color:Color(0xFF0188D1)),
                     ),
                     keyboardType: TextInputType.emailAddress,
                     validator: (value) {
@@ -230,9 +236,12 @@ class _SignupPageState extends State<SignupPage> {
                   TextFormField(
                     controller: _passwordController,
                     decoration: InputDecoration(
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Color(0xFF0188D1)),
+                      ),
                       labelText: 'Нууц үг',
                       border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.lock),
+                      prefixIcon: const Icon(Icons.lock, color:Color(0xFF0188D1)),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscurePassword ? Icons.visibility : Icons.visibility_off,
@@ -257,9 +266,12 @@ class _SignupPageState extends State<SignupPage> {
                   TextFormField(
                     controller: _confirmPasswordController,
                     decoration: InputDecoration(
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Color(0xFF0188D1)),
+                      ),
                       labelText: 'Нууц үг баталгаажуулах',
                       border: const OutlineInputBorder(),
-                      prefixIcon: const Icon(Icons.lock_outline),
+                      prefixIcon: const Icon(Icons.lock_outline, color:Color(0xFF0188D1)),
                       suffixIcon: IconButton(
                         icon: Icon(
                           _obscureConfirmPassword ? Icons.visibility : Icons.visibility_off,
@@ -287,19 +299,30 @@ class _SignupPageState extends State<SignupPage> {
                       style: const TextStyle(color: Colors.red),
                     ),
                   const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : () => handleAuth(),
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: _isLoading
-                        ? const CircularProgressIndicator()
-                        : const Text('Бүртгүүлэх'),
+                  Row(
+                    mainAxisSize: MainAxisSize.max,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 150,
+                        child: ElevatedButton(
+                          onPressed: _isLoading ? null : handleAuth,
+                          style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                            backgroundColor: const Color(0xFFFF9800),
+                            foregroundColor: Colors.white,
+                          ),
+                          child: _isLoading
+                              ? const CircularProgressIndicator()
+                              : const Text('Бүртгүүлэх', style: TextStyle(fontSize: 20)),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
                     icon: const Icon(Icons.arrow_back),
-                    label: const Text('Бүртгэлээр нэвтрэх эсвэл цуцлах'),
+                    label: const Text('Бүртгэлээр нэвтрэх эсвэл цуцлах', style: TextStyle(color: Color(0xFF0000EE), decoration: TextDecoration.underline)),
                     onPressed: () { context.pop(); },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.transparent,
