@@ -61,23 +61,41 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
+  Future<void> changeLoading() async {
+    setState(() {
+      _isLoading = !_isLoading;
+    });
+  }
+
   Future<void> _handleLogin() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
       
       try {
 
-        final authUser = await Supabase.instance.client.auth.signInWithPassword(
-          email: _loginNameController.text,
+        await Supabase.instance.client.auth.signInWithPassword(
+          email: _isEmailMode ? _loginNameController.text : null,
+          phone: !_isEmailMode ? _loginNameController.text : null,
           password: _passwordController.text,
-        );
+        ).timeout(const Duration(seconds: 10)).catchError((error) {
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Алдаа: $error')),
+          );
+        });
 
         final profile = await Supabase.instance.client
         .from('profiles')
         .select()
         .eq(_isEmailMode ? 'login_name' : 'phone_number', _loginNameController.text)
         .eq('password', _passwordController.text)
-        .maybeSingle();
+        .maybeSingle()
+        .timeout(const Duration(seconds: 10)).catchError((error) {
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Алдаа: $error')),
+          );
+        });
       
         if (profile != null) {
           await _saveCredentials();
@@ -104,6 +122,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF5F5F5),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -117,7 +136,7 @@ class _LoginPageState extends State<LoginPage> {
                   const Icon(
                     Icons.shopping_bag,
                     size: 80,
-                    color: Colors.blue,
+                    color: Color(0xFF0188D1),
                   ),
                   const SizedBox(height: 24),
                   const Text(
@@ -132,9 +151,12 @@ class _LoginPageState extends State<LoginPage> {
                   TextFormField(
                     controller: _loginNameController,
                     decoration: InputDecoration(
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Color(0xFF0188D1)),
+                      ),
                       labelText: _isEmailMode ? 'И-мэйл хаяг оруулна уу.' : 'Утасны дугаараа оруулна уу.',
                       border: const OutlineInputBorder(),
-                      prefixIcon: Icon(_isEmailMode ? Icons.email : Icons.phone),
+                      prefixIcon: Icon(_isEmailMode ? Icons.email : Icons.phone, color:Color(0xFF0188D1)),
                       suffixIcon: IconButton(
                         icon: Icon(Icons.swap_horiz),
                         onPressed: () {
@@ -160,9 +182,12 @@ class _LoginPageState extends State<LoginPage> {
                     controller: _passwordController,
                     obscureText: _obscurePassword,
                     decoration: InputDecoration(
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Color(0xFF0188D1)),
+                      ),
                       labelText: 'Нууц үг',
                       border: OutlineInputBorder(), 
-                      prefixIcon: Icon(Icons.lock),
+                      prefixIcon: Icon(Icons.lock, color:Color(0xFF0188D1)),
                       suffixIcon: IconButton(
                         icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
                         onPressed: () {
@@ -184,16 +209,55 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 20),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween, 
+                    mainAxisSize: MainAxisSize.max, 
                     children: [
-                      Checkbox(
-                        value: _rememberMe,
-                        onChanged: (value) {
-                          setState(() {
-                            _rememberMe = value ?? false;
-                          });
-                        },
+                      Container(
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.black),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Checkbox(
+                              checkColor: const Color(0xFF0188D1),
+                              fillColor: WidgetStateProperty.all(const Color(0xFFFFFFFF)),
+                              side: const BorderSide(color: Colors.black),
+                              value: _rememberMe,
+                              onChanged: (value) {
+                                setState(() {
+                                  _rememberMe = value ?? false;
+                                });
+                              },
+                            ),
+                            const Padding(
+                              padding: EdgeInsets.only(right: 12.0),
+                              child: Text('Намайг санах'),
+                            ),
+                          ],
+                        ),
                       ),
-                      const Text('Санах'),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisSize: MainAxisSize.max,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 150,
+                            child: ElevatedButton(
+                              onPressed: _isLoading ? null : _handleLogin,
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                backgroundColor: const Color(0xFFFF9800),
+                                foregroundColor: Colors.white,
+                              ),
+                              child: _isLoading
+                                  ? const CircularProgressIndicator()
+                                  : const Text('Нэвтрэх', style: TextStyle(fontSize: 20)),
+                            ),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                   if (_errorMessage != null)
@@ -202,21 +266,17 @@ class _LoginPageState extends State<LoginPage> {
                       style: const TextStyle(color: Colors.red),
                     ),
                   const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: _isLoading ? null : _handleLogin,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: _isLoading
-                        ? const CircularProgressIndicator()
-                        : const Text('Нэвтрэх'),
-                  ),
-                  const SizedBox(height: 16),
                   TextButton(
                     onPressed: () {
                       context.push('/signup');
                     },
-                    child: const Text('Бүртгэл байхгүй юу? Бүртгүүлэх'),
+                    child: const Text(
+                      'Бүртгэл байхгүй юу? Бүртгүүлэх',
+                      style: TextStyle(
+                        color: Color(0xFF0000EE),
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
                   ),
                 ],
               ),

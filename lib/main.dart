@@ -6,6 +6,7 @@ import 'pages/login_page.dart';
 import 'pages/signup_page.dart';
 import 'pages/home_page.dart';
 import 'pages/personal_information.dart';
+import 'pages/notifications_page.dart';
 
 Future<void> main() async {
   await dotenv.load(fileName: ".env");
@@ -38,6 +39,11 @@ final GoRouter router = GoRouter(
       path: '/profile',
       name: 'profile',
       builder: (context, state) => PersonalInformation(userUuid: state.extra as String),
+    ),
+    GoRoute(
+      path: '/notifications',
+      name: 'notifications',
+      builder: (context, state) => const NotificationsPage(),
     ),
   ],
 );
