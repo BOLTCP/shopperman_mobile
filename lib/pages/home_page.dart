@@ -500,6 +500,33 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _pfpUrl;
   bool _pfpLoading = true;
   Map<String, dynamic>? profile;
+  bool _logoutConfirmed = false;
+
+  Future<void> _handleLogout() async {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Системээс гарах?'),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              context.pop();
+            },
+            child: const Text('Буцах'),
+          ),
+          TextButton(
+            onPressed: () async {
+              await Supabase.instance.client.auth.signOut();
+              if (mounted) {
+                context.go('/login');
+              }
+            },
+            child: const Text('Системээс гарах.'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> fetchData() async {
     if (widget.userUuid == null) {
@@ -715,8 +742,7 @@ class _ProfilePageState extends State<ProfilePage> {
             leading: const Icon(Icons.logout),
             title: const Text('Системээс гарах'),
             onTap: () {
-              // TODO: Implement logout
-              context.go('/login');
+              _handleLogout();
             },
           ),
         ],

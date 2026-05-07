@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shopperman_mobile/admin/admin_personal_information.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +8,7 @@ import 'pages/signup_page.dart';
 import 'pages/home_page.dart';
 import 'pages/personal_information.dart';
 import 'pages/notifications_page.dart';
+import './admin/admin_dashboard.dart';
 
 Future<void> main() async {
   await dotenv.load(fileName: ".env");
@@ -44,6 +46,26 @@ final GoRouter router = GoRouter(
       path: '/notifications',
       name: 'notifications',
       builder: (context, state) => const NotificationsPage(),
+    ),
+    GoRoute(
+      path: '/admin_dashboard',
+      name: 'admin_dashboard',
+      builder: (context, state) => const AdminDashboard(),
+    ),
+    GoRoute(
+      path: '/admin_personal_information',
+      name: 'admin_personal_information',
+      builder: (context, state) {
+        String adminUuid;
+        if (state.extra is Map<String, dynamic>) {
+          adminUuid = (state.extra as Map<String, dynamic>)['adminUuid'] as String;
+        } else if (state.extra is String) {
+          adminUuid = state.extra as String;
+        } else {
+          adminUuid = '';
+        }
+        return AdminPersonalInformation(adminUuid: adminUuid);
+      },
     ),
   ],
 );

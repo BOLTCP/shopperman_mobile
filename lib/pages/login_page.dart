@@ -67,12 +67,11 @@ class _LoginPageState extends State<LoginPage> {
     });
   }
 
-  Future<void> _handleLogin() async {
+  Future _handleLogin() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
       
       try {
-
         await Supabase.instance.client.auth.signInWithPassword(
           email: _isEmailMode ? _loginNameController.text : null,
           phone: !_isEmailMode ? _loginNameController.text : null,
@@ -83,6 +82,28 @@ class _LoginPageState extends State<LoginPage> {
             SnackBar(content: Text('Алдаа: ${error.statusCode == '400' ? 'Нэвтрэх нэр эсвэл нууц үг буруу байна' : 'Алдаа: ${error.statusCode}'}')),
           );
         });
+
+        if (_isEmailMode) {
+          try {
+            final data = await Supabase.instance.client
+                .from('system_admins')
+                .select() 
+                .eq('email', _loginNameController.text)
+                .eq('password', _passwordController.text)
+                .maybeSingle(); 
+
+            if (data != null) {
+              await _saveCredentials();
+              if (mounted) {
+                setState(() => _isLoading = false);
+                context.go('/admin_dashboard', extra: data['uuid']);
+                return null;
+              }
+            }
+          } catch (e) {
+            debugPrint('Login error: $e');
+          }
+        }
 
         final profile = await Supabase.instance.client
         .from('profiles')
@@ -102,6 +123,7 @@ class _LoginPageState extends State<LoginPage> {
           if (mounted) {
             setState(() => _isLoading = false);
             context.go('/home', extra: profile['uuid']);
+            return null;
           }
         } else {
           if (mounted) {
