@@ -4,7 +4,7 @@ class CategoryService {
   static Future<Map<String, dynamic>?> addCategory({
     required String catName,
     String? slug,
-    String? parentId,
+    String? path,
     int? level,
     String? iconUrl,
     Map<String, dynamic>? specSchema,
@@ -15,7 +15,7 @@ class CategoryService {
           .insert({
             'cat_name': catName,
             'slug': slug,
-            'parent_id': parentId,
+            'path': path,
             'level': level,
             'icon_url': iconUrl,
             'spec_schema': specSchema,
