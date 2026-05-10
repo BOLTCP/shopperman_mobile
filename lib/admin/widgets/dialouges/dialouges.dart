@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
-import 'package:shopperman_mobile/admin/admin_profile.dart';
 import 'package:shopperman_mobile/services/brand_service.dart';
 import 'package:shopperman_mobile/services/category_service.dart';
-import 'package:shopperman_mobile/services/entity_relations.dart';
 
 
 void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _brandSlugController, _brandLogoUrlController, _brandWebsiteController) {
+        
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -317,9 +315,15 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
   }
 
   void showAddCategoryDialog(BuildContext context, bool mounted, TextEditingController categoryNameController, TextEditingController categorySlugController, TextEditingController categoryIconUrlController) {
-    showDialog(
+    final List<bool> selectedCategoryOptions = <bool>[false, true];
+    final TextEditingController levelController = TextEditingController();
+    final TextEditingController childSlugController = TextEditingController();
+      showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) {
+          List<Widget> categoryOptions = <Widget>[Text('Үндсэн'), Text('Нэмэлт')];
+          return AlertDialog(
         title: const Text('Ангилал нэмэх'),
         content: SingleChildScrollView(
           child: Column(
@@ -333,12 +337,45 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                 ),
               ),
               const SizedBox(height: 16),
+              Row(
+                children: [
+                  ToggleButtons(
+                    direction: Axis.horizontal,
+                    onPressed: (int index) {
+                      setState(() {
+                        for (int i = 0; i < selectedCategoryOptions.length; i++) {
+                          selectedCategoryOptions[i] = i == index;
+                        }
+                      });
+                    },
+                    isSelected: selectedCategoryOptions,
+                    children: categoryOptions,
+                  ),
+                  selectedCategoryOptions[0] != true ?
+                  ElevatedButton(
+                    onPressed: () async {
+                      if(selectedCategoryOptions[0] == true) {
+                        // TODO: Implement slug generation for main category
+                      } else if (selectedCategoryOptions[1] == true) {
+                        final slug = await _showSlugGenerationDialog(context);
+                        categorySlugController.text = slug['slug'] ?? '';
+                        levelController.text = slug['level'] ?? '1';
+                        childSlugController.text = slug['childSlug'] ?? '';
+                      }
+                    },
+                    child: const Text('Slug үүсгэх'),
+                  ) : const SizedBox(),
+                  
+                ],
+              ),
+              const SizedBox(height: 16),
               TextField(
                 controller: categorySlugController,
                 decoration: const InputDecoration(
                   labelText: 'Slug',
                   border: OutlineInputBorder(),
                 ),
+                readOnly: selectedCategoryOptions[0] ? false : true,
               ),
               const SizedBox(height: 16),
               TextField(
@@ -363,42 +400,48 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
           ),
           ElevatedButton(
             onPressed: () async {
+              final result = await CategoryService.addCategory(
+                  catName: categoryNameController.text,
+                  slug: childSlugController.text.isEmpty ? null : childSlugController.text,
+                  path: categorySlugController.text.isEmpty ? null : categorySlugController.text,
+                  level: int.tryParse(levelController.text),
+                  iconUrl: categoryIconUrlController.text.isEmpty ? null : categoryIconUrlController.text,
+                );
+
+                if (result != null && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Ангилал амжилттай нэмэгдлээ')),
+                  );
+                  categoryNameController.clear();
+                  categorySlugController.clear();
+                  categoryIconUrlController.clear();
+                  Navigator.pop(context);
+                } else if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Алдаа гарлаа')),
+                  );
+                }
+
               if (categoryNameController.text.isEmpty) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Ангиллын нэр заавал бөглөнө үү')),
                 );
                 return;
               }
-
-              final result = await CategoryService.addCategory(
-                catName: categoryNameController.text,
-                slug: categorySlugController.text.isEmpty ? null : categorySlugController.text,
-                iconUrl: categoryIconUrlController.text.isEmpty ? null : categoryIconUrlController.text,
-              );
-
-              if (result != null && mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Ангилал амжилттай нэмэгдлээ')),
-                );
-                categoryNameController.clear();
-                categorySlugController.clear();
-                categoryIconUrlController.clear();
-                Navigator.pop(context);
-              } else if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Алдаа гарлаа')),
-                );
-              }
             },
             child: const Text('Нэмэх'),
           ),
         ],
+          );
+        },
       ),
     );
   }
 
   void showEditCategoryDialog(BuildContext context, bool mounted, TextEditingController categoryNameController, TextEditingController categorySlugController, TextEditingController categoryIconUrlController, selectedCategory) async {
-    // Fetch categories list
+    final List<bool> selectedCategoryOptions = <bool>[false, true];
+    TextEditingController levelController = TextEditingController();
+    TextEditingController childSlugController = TextEditingController();
     final categoriesList = await CategoryService.getCategories();
     if (!mounted) return;
 
@@ -412,7 +455,9 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setState) => AlertDialog(
+        builder: (context, setState) {
+          List<Widget> categoryOptions = <Widget>[Text('Үндсэн болгох'), Text('Нэмэлт болгох')];
+          return AlertDialog(
           title: const Text('Ангилал засах'),
           content: SingleChildScrollView(
             child: Column(
@@ -450,12 +495,45 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                   ),
                 ),
                 const SizedBox(height: 16),
+                Row(
+                  children: [
+                    ToggleButtons(
+                      direction: Axis.horizontal,
+                      onPressed: (int index) {
+                        setState(() {
+                          for (int i = 0; i < selectedCategoryOptions.length; i++) {
+                            selectedCategoryOptions[i] = i == index;
+                          }
+                        });
+                      },
+                      isSelected: selectedCategoryOptions,
+                      children: categoryOptions,
+                    ),
+                    selectedCategoryOptions[0] != true ?
+                    ElevatedButton(
+                      onPressed: () async {
+                        if(selectedCategoryOptions[0] == true) {
+                          // TODO: Implement slug generation for main category
+                        } else if (selectedCategoryOptions[1] == true) {
+                          final slug = await _showSlugGenerationDialog(context);
+                          categorySlugController.text = slug['slug'] ?? '';
+                          levelController.text = slug['level'] ?? '1';
+                          childSlugController.text = slug['childSlug'] ?? '';
+                        }
+                      },
+                      child: const Text('Slug үүсгэх'),
+                    ) : const SizedBox(),
+                      
+                  ],
+                ),
+                const SizedBox(height: 16),
                 TextField(
                   controller: categorySlugController,
                   decoration: const InputDecoration(
                     labelText: 'Slug',
                     border: OutlineInputBorder(),
                   ),
+                  readOnly: selectedCategoryOptions[0] ? false : true,
                 ),
                 const SizedBox(height: 16),
                 TextField(
@@ -491,7 +569,9 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                 final result = await CategoryService.updateCategory(
                   uuid: selectedCategory!['uuid'],
                   catName: categoryNameController.text,
-                  slug: categorySlugController.text.isEmpty ? null : categorySlugController.text,
+                  slug: childSlugController.text.isEmpty ? null : childSlugController.text,
+                  path: categorySlugController.text.isEmpty ? null : categorySlugController.text,
+                  level: int.tryParse(levelController.text),
                   iconUrl: categoryIconUrlController.text.isEmpty ? null : categoryIconUrlController.text,
                 );
 
@@ -513,7 +593,8 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
               child: const Text('Засах'),
             ),
           ],
-        ),
+        );
+      },
       ),
     );
   }
@@ -602,3 +683,185 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
       ),
     );
   }
+
+  Future<Map<String, String>> _showSlugGenerationDialog(BuildContext context) async {
+
+    TextEditingController slugValueController = TextEditingController();
+    TextEditingController childSlugController = TextEditingController();
+    TextEditingController searchCategoryController = TextEditingController();
+    List<Map<String, dynamic>> searchResults = [];
+    bool isSearching = false;
+    num level = 1;
+    final categories = await CategoryService.generateSlug();
+    
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) {
+          return AlertDialog(
+        title: const Text('Үндсэн ангилал дээр нэмэх'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: childSlugController,
+                decoration: InputDecoration(
+                  labelText: 'slug оруулна уу? *',
+                  border: const OutlineInputBorder(),
+                  prefixText: slugValueController.text,
+                ),
+                onChanged: (value) {
+                  setState(() {
+                    childSlugController.text = value;
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: searchCategoryController,
+                decoration: InputDecoration(
+                  labelText: 'Ангилал хайх...',
+                  border: OutlineInputBorder(),
+                  prefixIcon: const Icon(Icons.search),
+                ),
+                onChanged: (value) async {
+                  final results = await CategoryService.fetchSearchData(searchCategoryController.text);
+                  setState(() {
+                    searchResults = results;
+                    isSearching = results.isNotEmpty;
+                  });
+                },
+              ),
+              const SizedBox(height: 16),
+              const Text('Эцэг ангилал сонгох:'),
+              const SizedBox(height: 8),
+              isSearching 
+              ? 
+              SizedBox(
+                height: 200,
+                width: 200,
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                  ),
+                  itemCount: searchResults.length,
+                  itemBuilder: (context, index) {
+                    final object = searchResults[index];
+                
+                    return Card(
+                      elevation: 4,
+                      shadowColor: Colors.black26,
+                      child: InkWell(
+                        onTap: () {
+                          setState(() {
+                            slugValueController.text = '${object['path']}.' ?? '';
+                            level = object['level'] ?? 1;
+                            isSearching = false;
+                            searchResults.clear();
+                          });
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF9E9E9E),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              if (object['logo_url'] != null)
+                                ClipOval(
+                                  child: Image.network(
+                                    object['logo_url'],
+                                    width: 48,
+                                    height: 56,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return const Icon(Icons.business, color: Colors.white, size: 40);
+                                    },
+                                  ),
+                                )
+                              else
+                                const Icon(Icons.business, color: Colors.white, size: 40),
+                              Text(object['cat_name'] ?? ''),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ) 
+              : 
+              Container(
+                height: 200,
+                width: 200,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: ListView.builder(
+                  itemCount: categories!.length,
+                  itemBuilder: (context, index) {
+                    final category = categories[index];
+                    final path = category['path'] as String?;
+                    final name = category['name'] as String? ?? path ?? '';
+                    
+                    return ListTile(
+                      title: Text(name),
+                      subtitle: Text(path ?? ''),
+                      leading: RadioGroup<String>(
+                        groupValue: slugValueController.text,
+                        onChanged: (value) {
+                          setState(() {
+                            slugValueController.text += value ?? '';
+                          });
+                        },
+                        child: Icon(Icons.radio_button_unchecked),
+                      ),
+                      onTap: () {
+                        setState(() {
+                          level = category['level'] as num;
+                          slugValueController.text = '$path.';
+                        });
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Болих'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              if (slugValueController.text.isNotEmpty) {
+                Navigator.pop(context, {'slug': slugValueController.text, 'level': level.toString()});
+              }
+            },
+            child: const Text('Нэмэх'),
+          ),
+        ],
+          );
+        },
+      ),
+    );
+    
+    if (result != null) {
+      return {
+        'slug': '${result['slug']}${childSlugController.text}', 
+        'level': result['level'] ?? '1', 
+        'childSlug': childSlugController.text
+      };
+    }
+    
+    return {'slug': '', 'level': '1', 'childSlug': ''};
+  }
+  

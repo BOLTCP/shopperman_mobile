@@ -81,7 +81,7 @@ class CategoryService {
     required String uuid,
     String? catName,
     String? slug,
-    String? parentId,
+    String? path,
     int? level,
     String? iconUrl,
     Map<String, dynamic>? specSchema,
@@ -91,7 +91,7 @@ class CategoryService {
       
       if (catName != null) updateData['cat_name'] = catName;
       if (slug != null) updateData['slug'] = slug;
-      if (parentId != null) updateData['parent_id'] = parentId;
+      if (path != null) updateData['path'] = path;
       if (level != null) updateData['level'] = level;
       if (iconUrl != null) updateData['icon_url'] = iconUrl;
       if (specSchema != null) updateData['spec_schema'] = specSchema;
@@ -107,4 +107,33 @@ class CategoryService {
       return false;
     }
   }
+
+  static Future<List<Map<String, dynamic>>?> generateSlug() async {
+    try {
+      final response = await Supabase.instance.client
+          .from('categories')
+          .select('path, level')
+          .eq('level', 1);
+      return response;
+    } catch (e) {
+      print('Error generating slug: $e');
+      return null;
+    }
+  }
+
+  static  Future<List<Map<String, dynamic>>> fetchSearchData(String query) async {
+    
+    if (query.isEmpty) {
+      return [];
+    }
+    try {
+      final categoryResults = await CategoryService.searchCategories(query);
+
+      return categoryResults ?? [];
+    } catch (e) {
+      print('Error searching: $e');
+      return [];
+    }
+  }
+
 }

@@ -17,7 +17,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   String _mode = 'нэмэх';
   String _modeBrandnCat = 'Брэндийг ангилалруу';
   String _searchMode = 'brand'; // 'brand', 'category', 'all'
-  bool _isRelationSectionExpanded = true;
+  final bool _isRelationSectionExpanded = true;
   final TextEditingController _searchController = TextEditingController();
   int _selectedIndex = 0;
   String? _adminUuid;
@@ -38,8 +38,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
   bool _isSearching = false;
 
   // Lists for edit/delete operations
-  List<Map<String, dynamic>> _brandsList = [];
-  List<Map<String, dynamic>> _categoriesList = [];
   Map<String, dynamic>? _selectedBrand;
   Map<String, dynamic>? _selectedCategory;
 
@@ -137,7 +135,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         }
       }
     } catch (e) {
-      print('Error searching: $e');
+      debugPrint('Error searching: $e');
       if (mounted) {
         setState(() {
           _isSearching = false;
@@ -665,7 +663,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             physics: const NeverScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              childAspectRatio: screenWidth < 350 ? 1.2 : 1.5,
+              childAspectRatio: screenWidth < 350 ? 1.2 : 1.4,
               crossAxisSpacing: screenWidth < 350 ? 8 : 12,
               mainAxisSpacing: screenWidth < 350 ? 8 : 12,
             ),
@@ -675,59 +673,78 @@ class _AdminDashboardState extends State<AdminDashboard> {
               final isBrand = _searchMode == 'brand' ||
                   (_searchMode == 'all' && object.keys.elementAt(1) == 'brand_name');
               final cardColor = isBrand ? const Color(0xFF1A202C) : const Color(0xFF9E9E9E);
+              final objectName = _searchMode == 'brand'
+                  ? object['brand_name']?.toString() ?? 'Нэр байхгүй'
+                  : _searchMode == 'category'
+                  ? object['cat_name']?.toString() ?? 'Нэр байхгүй'
+                  : _searchMode == 'all' && object.keys.elementAt(2) == 'cat_name'
+                  ? object['cat_name']?.toString() ?? 'Нэр байхгүй'
+                  : _searchMode == 'all' && object.keys.elementAt(1) == 'brand_name'
+                  ? object['brand_name']?.toString() ?? 'Нэр байхгүй'
+                  : 'Нэр байхгүй';
           
               return Card(
-                elevation: 4,
+                elevation: 12,
                 shadowColor: Colors.black26,
                 child: Container(
                   decoration: BoxDecoration(
                     color: cardColor,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.only(top: 8, bottom: 8, left: 4, right: 4),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.start,
                     children: [
-                      if (object['logo_url'] != null)
-                        ClipOval(
-                          child: Image.network(
-                            object['logo_url'],
-                            width: 48,
-                            height: 48,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Icon(Icons.business, color: Colors.white, size: 48);
-                            },
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        spacing: 4,
+                        children: [
+                          if (object['logo_url'] != null)
+                            ClipOval(
+                            child: Image.network(
+                              object['logo_url'],
+                              width: 26,
+                              height: 32,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Icon(Icons.business, color: Colors.white, size: 26);
+                              },
+                            ),
+                          )                 
+                          else
+                          const Icon(Icons.business, color: Colors.white, size: 26),
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text(objectName), dismissDirection: DismissDirection.down),
+                                );
+                              },
+                              child: Text(
+                                objectName,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ),
-                        )
-                      else
-                        const Icon(Icons.business, color: Colors.white, size: 48),
-                      const SizedBox(height: 8),
-                      Text(
-                        _searchMode == 'brand'
-                        ?
-                        object['brand_name']?.toString() ?? 'Нэр байхгүй'
-                        :
-                        _searchMode == 'category'
-                        ?
-                        object['cat_name']?.toString() ?? 'Нэр байхгүй'
-                        :
-                        _searchMode == 'all' && object.keys.elementAt(2) == 'cat_name'
-                        ?
-                        object['cat_name']?.toString() ?? 'Нэр байхгүй'
-                        :
-                        _searchMode == 'all' && object.keys.elementAt(1) == 'brand_name'
-                        ?
-                        object['brand_name']?.toString() ?? 'Нэр байхгүй'
-                        :
-                        'Нэр байхгүй',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text('Slug: ${object['slug'] ?? ''}', style: TextStyle(color: Colors.white)),
+                      Text(object['level'].toString() == '1' ? 'parent' : '${object['level'].toString()} child', style: TextStyle(color: Colors.white)),
+                      GestureDetector(
+                        onTap: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Ангиллын дэлгэрэнгүй зам: ${object['path'] ?? ''}'), dismissDirection: DismissDirection.down),
+                          );
+                        },
+                        child: Text('${object['path'] ?? ''}', style: const TextStyle(fontSize: 12, overflow: TextOverflow.ellipsis, color: Colors.white)),
                       ),
                     ],
                   ),
@@ -1038,7 +1055,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     }
 
     return SizedBox(
-      height: 200,
+      height: 150,
       child: ListView.builder(
         itemCount: _relationSearchResults.length,
         itemBuilder: (context, index) {
@@ -1136,7 +1153,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         const Center(child: Icon(Icons.arrow_upward)),
         const SizedBox(height: 8),
         _buildSelectedEntityCard(entity2Name),
-        const SizedBox(height: 24),
+        const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
@@ -1217,6 +1234,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text('Энэ холбоо аль хэдийн үүсгэгдсэн байна')),
             );
+          }
+        } else {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Холболт үүсгэгдлээ.')),
+            );
+            context.pop();
           }
         }
 

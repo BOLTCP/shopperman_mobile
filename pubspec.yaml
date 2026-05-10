@@ -19,6 +19,8 @@ dependencies:
   image: ^4.3.0
   permission_handler: ^11.3.1
   intl: ^0.20.2
+  path_provider: ^2.1.5
+  two_dimensional_scrollables: ^0.5.1
 
 dev_dependencies:
   flutter_test:
