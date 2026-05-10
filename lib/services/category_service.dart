@@ -34,7 +34,7 @@ class CategoryService {
     try {
       final response = await Supabase.instance.client
           .from('categories')
-          .select()
+          .select('uuid, cat_name, path, icon_url, level, slug')
           .order('created_at', ascending: false);
 
       return response;
@@ -52,13 +52,28 @@ class CategoryService {
       
       final response = await Supabase.instance.client
           .from('categories')
-          .select()
+          .select('uuid, cat_name, path, icon_url, level, slug')
           .ilike('cat_name', '$query%')
           .order('cat_name', ascending: true);
 
       return response;
     } catch (e) {
       print('Error searching categories: $e');
+      return [];
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> getChildrenByPath(String parentPath) async {
+    try {
+      final response = await Supabase.instance.client
+          .from('categories')
+          .select('uuid, cat_name, path, icon_url, level, slug')
+          .ilike('path', '$parentPath%')
+          .order('cat_name', ascending: true);
+
+      return response;
+    } catch (e) {
+      print('Error fetching children: $e');
       return [];
     }
   }
@@ -121,7 +136,7 @@ class CategoryService {
     }
   }
 
-  static  Future<List<Map<String, dynamic>>> fetchSearchData(String query) async {
+  static Future<List<Map<String, dynamic>>> fetchSearchData(String query) async {
     
     if (query.isEmpty) {
       return [];

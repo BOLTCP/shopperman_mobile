@@ -108,6 +108,11 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
       return;
     }
 
+    // Initialize search variables
+    TextEditingController categorySearchController = TextEditingController();
+    List<Map<String, dynamic>> categorySearchResults = [];
+    bool isBrandSearching = false;
+
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -173,6 +178,114 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                     border: OutlineInputBorder(),
                   ),
                 ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: categorySearchController,
+                  decoration: const InputDecoration(
+                    labelText: 'Холболт хийх ангилал хайх',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                  onChanged: (value) async {
+                    if (value.trim().isEmpty) {
+                      setState(() {
+                        categorySearchResults = [];
+                        isBrandSearching = false;
+                      });
+                      return;
+                    }
+                    setState(() {
+                      isBrandSearching = true; // Show loading/searching state immediately
+                    });
+                    final results = await CategoryService.searchCategories(value);
+                    setState(() {
+                      categorySearchResults = results;
+                      // Keep isBrandSearching true if there's search text, even if results are empty
+                      isBrandSearching = value.trim().isNotEmpty;
+                    });
+                  },
+                ),
+                if (isBrandSearching)
+                  Container(
+                    height: 200,
+                    width: 200,
+                    margin: const EdgeInsets.only(top: 8),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: categorySearchResults.isEmpty 
+                    ? const Center(
+                        child: Text(
+                          'Хайлтын үр дүн олдсонгүй',
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      )
+                    : ListView.builder(
+                      itemCount: categorySearchResults.length,
+                      itemBuilder: (context, index) {
+                        final category = categorySearchResults[index];
+                        return Card(
+                          elevation: 2,
+                          margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                          child: InkWell(
+                            onTap: () {
+                              setState(() {
+                                print(category);
+                                categorySearchController.text = category['cat_name'] ?? '';
+                                isBrandSearching = false;
+                                categorySearchResults.clear();
+                              });
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Row(
+                                children: [
+                                  category['icon_url'] != null
+                                      ? ClipOval(
+                                          child: Image.network(
+                                            category['icon_url'],
+                                            width: 24,
+                                            height: 24,
+                                            fit: BoxFit.cover,
+                                            errorBuilder: (context, error, stackTrace) {
+                                              return const Icon(Icons.business, size: 24);
+                                            },
+                                          ),
+                                        )
+                                      : const Icon(Icons.business, size: 24),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          category['cat_name'] ?? '',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        Text(
+                                          category['path'] ?? '',
+                                          style: const TextStyle(fontSize: 10),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
               ],
             ),
           ),
@@ -726,7 +839,14 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                   prefixIcon: const Icon(Icons.search),
                 ),
                 onChanged: (value) async {
-                  final results = await CategoryService.fetchSearchData(searchCategoryController.text);
+                  if (value.trim().isEmpty) {
+                    setState(() {
+                      searchResults = [];
+                      isSearching = false;
+                    });
+                    return;
+                  }
+                  final results = await CategoryService.searchCategories(value);
                   setState(() {
                     searchResults = results;
                     isSearching = results.isNotEmpty;

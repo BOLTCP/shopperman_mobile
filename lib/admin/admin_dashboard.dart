@@ -5,6 +5,7 @@ import 'package:shopperman_mobile/services/brand_service.dart';
 import 'package:shopperman_mobile/services/category_service.dart';
 import 'package:shopperman_mobile/services/entity_relations.dart';
 import 'package:shopperman_mobile/admin/widgets/dialouges/dialouges.dart';
+import 'package:shopperman_mobile/admin/widgets/catelouge_info.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -63,6 +64,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     return [
       _buildDashboardHome(), 
       _buildSearchPage(),
+      CategoryInfoWidget(),
       AdminProfile(adminUuid: _adminUuid!),
     ];
   }
@@ -295,6 +297,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
             label: 'Хайлт',
           ),
           BottomNavigationBarItem(
+            icon: Icon(Icons.category),
+            label: 'Ангилал',
+          ),
+          BottomNavigationBarItem(
             icon: Icon(Icons.person),
             label: 'Бүртгэл',
           ),
@@ -315,8 +321,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
           _buildSearchResults(),
           const SizedBox(height: 12),
           _buildRelationSection(),
-          const SizedBox(height: 24),
-          _buildCorrelationSection(),
         ],
       ),
     );
@@ -871,13 +875,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     if (_modeBrandnCat == 'Брэндийг ангилалруу') {
       // Brand to Category
       return _buildBrandToCategoryDialogue(setDialogState);
-    } else if (_modeBrandnCat == 'Ангиллыг брэндрүү') {
-      // Category to Brand
-      return _buildCategoryToBrandDialogue(setDialogState);
-    } else if (_modeBrandnCat == 'Ангиллыг ангилалруу') {
-      // Category to Category
-      return _buildCategoryToCategoryDialogue(setDialogState);
-    }
+    } 
     return const SizedBox();
   }
 
@@ -917,84 +915,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
     // Step 3: Confirm
     else {
       return _buildRelationConfirmDialogue(setDialogState, 'brand_to_category');
-    }
-  }
-
-  Widget _buildCategoryToBrandDialogue(StateSetter setDialogState) {
-    // Step 1: Select Category
-    if (_relationSelectedCategory == null) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Алхам 1: Ангилал сонгох', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
-          _buildRelationSearchSection(setDialogState, 'category'),
-          const SizedBox(height: 16),
-          _buildRelationSearchResults(setDialogState, 'category'),
-        ],
-      );
-    }
-    // Step 2: Select Brand
-    else if (_relationSelectedBrand == null) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Алхам 1: Ангилал сонгогдсон', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          _buildSelectedEntityCard({'name': _relationSelectedCategory!['cat_name'], 'type': 'category'}),
-          const SizedBox(height: 16),
-          const Text('Алхам 2: Брэнд сонгох', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
-          _buildRelationSearchSection(setDialogState, 'brand'),
-          const SizedBox(height: 16),
-          _buildRelationSearchResults(setDialogState, 'brand'),
-        ],
-      );
-    }
-    // Step 3: Confirm
-    else {
-      return _buildRelationConfirmDialogue(setDialogState, 'category_to_brand');
-    }
-  }
-
-  Widget _buildCategoryToCategoryDialogue(StateSetter setDialogState) {
-    // Step 1: Select Parent Category
-    if (_relationSelectedParentCategory == null) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Алхам 1: Эцэг ангилал сонгох', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
-          _buildRelationSearchSection(setDialogState, 'category'),
-          const SizedBox(height: 16),
-          _buildRelationSearchResults(setDialogState, 'category'),
-        ],
-      );
-    }
-    // Step 2: Select Child Category
-    else if (_relationSelectedChildCategory == null) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('Алхам 1: Эцэг ангилал сонгогдсон', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          _buildSelectedEntityCard({'name': _relationSelectedParentCategory!['cat_name'], 'type': 'category'}),
-          const SizedBox(height: 16),
-          const Text('Алхам 2: Дэд ангилал сонгох', style: TextStyle(fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
-          _buildRelationSearchSection(setDialogState, 'category'),
-          const SizedBox(height: 16),
-          _buildRelationSearchResults(setDialogState, 'category'),
-        ],
-      );
-    }
-    // Step 3: Confirm
-    else {
-      return _buildRelationConfirmDialogue(setDialogState, 'category_to_category');
     }
   }
 
