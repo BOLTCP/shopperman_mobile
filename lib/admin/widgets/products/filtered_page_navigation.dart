@@ -64,68 +64,71 @@ class _FilteredPageNavigationState extends State<FilteredPageNavigation> {
 
     return Scaffold(
       appBar: appBarWidgetGoBack(context, screenWidth, isSmallScreen, isVerySmallScreen),
-      body: Column(
-        children: [
-          // Space reserved for babybio card at top
-          const BrandsToProduct(),
-          // Filter and New Sales buttons
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                ElevatedButton(
-                  onPressed: () {
-                    // TODO: Implement filter functionality
-                  },
-                  child: const Text('Filter'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    // TODO: Implement new sales functionality
-                  },
-                  child: const Text('New Sales'),
-                ),
-              ],
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            // Space reserved for babybio card at top
+            const BrandsToProduct(),
+            // Filter and New Sales buttons
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  ElevatedButton(
+                    onPressed: () {
+                      // TODO: Implement filter functionality
+                    },
+                    child: const Text('Filter'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      // TODO: Implement new sales functionality
+                    },
+                    child: const Text('New Sales'),
+                  ),
+                ],
+              ),
             ),
-          ),
-          // Product grid with snap scrolling
-          Expanded(
-            child: PageView.builder(
-              controller: _pageController,
-              scrollDirection: Axis.vertical,
-              onPageChanged: (index) {
-                setState(() {
-                  _currentPage = index;
-                });
-              },
-              itemCount: _productPages.length,
-              itemBuilder: (context, index) {
-                return _productPages[index];
-              },
+            // Product grid with snap scrolling
+            Expanded(
+              child: PageView.builder(
+                controller: _pageController,
+                scrollDirection: Axis.vertical,
+                onPageChanged: (index) {
+                  setState(() {
+                    _currentPage = index;
+                  });
+                },
+                itemCount: _productPages.length,
+                itemBuilder: (context, index) {
+                  return _productPages[index];
+                },
+              ),
             ),
-          ),
-          // Page indicator
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(
-                _productPages.length,
-                (index) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  height: 8,
-                  width: _currentPage == index ? 24 : 8,
-                  decoration: BoxDecoration(
-                    color: _currentPage == index ? Colors.blue : Colors.grey,
-                    borderRadius: BorderRadius.circular(4),
+            // Page indicator
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  _productPages.length,
+                  (index) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 300),
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    height: 8,
+                    width: _currentPage == index ? 24 : 8,
+                    decoration: BoxDecoration(
+                      color: _currentPage == index ? Colors.blue : Colors.grey,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

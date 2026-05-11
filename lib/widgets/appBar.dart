@@ -139,8 +139,8 @@ PreferredSizeWidget appBarWidgetGoBack(BuildContext context, double screenWidth,
         context.go(
           '/admin_dashboard', 
           extra: {
-            'adminUuid': adminUuid,      // Key matches your extraction logic
-            'selectedPageIndex': 1,      // Key matches your extraction logic
+            'adminUuid': adminUuid,      
+            'selectedPageIndex': 1,      
           },
         );
       },

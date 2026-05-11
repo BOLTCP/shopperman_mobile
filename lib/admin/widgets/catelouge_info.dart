@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shopperman_mobile/services/category_service.dart';
+import 'package:shopperman_mobile/services/category_tree_state.dart';
 
 class CategoryNode {
   final String id;
@@ -33,9 +34,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
   List<Map<String, dynamic>> _filteredCategories = [];
   List<CategoryNode> _treeNodes = [];
   bool _isLoading = true;
-  Set<String> _expandedNodes = {};
-  Set<String> _loadedPaths = {}; // Track which paths have been loaded
-  bool _isSearchingCategories = true; // Toggle between category and brand search
+  final CategoryTreeState _treeState = CategoryTreeState(); // Persistent state
 
   @override
   void initState() {
@@ -208,7 +207,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
   
   Widget _buildTreeNode(CategoryNode node) {
     final category = node.data;
-    final isExpanded = _expandedNodes.contains(node.id);
+    final isExpanded = _treeState.isExpanded(node.id);
     final path = category['path'] as String? ?? '';
     final hasChildren = node.children.isNotEmpty;
     final isRootCategory = path.isEmpty || !path.contains('.');
@@ -268,17 +267,15 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
         ),
         onExpansionChanged: (expanded) async {
           if (expanded) {
-            setState(() {
-              _expandedNodes.add(node.id);
-            });
+            _treeState.expandNode(node.id);
             // Load children when expanded
             await _loadChildrenForNode(node);
           } else {
-            setState(() {
-              // Recursively clear all expanded states and children
-              _clearNodeRecursively(node);
-            });
+            _treeState.collapseNode(node.id);
+            // Clear children when collapsed
+            node.children.clear();
           }
+          setState(() {});
         },
         children: hasChildren
             ? node.children.map((child) => _buildTreeNode(child)).toList()
@@ -287,19 +284,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
     );
   }
 
-  void _clearNodeRecursively(CategoryNode node) {
-    // Remove this node from expanded set
-    _expandedNodes.remove(node.id);
-    
-    // Recursively clear all children
-    for (final child in node.children) {
-      _clearNodeRecursively(child);
-    }
-    
-    // Clear children list
-    node.children.clear();
-  }
-
+  
   Future<void> _loadChildrenForNode(CategoryNode parentNode) async {
     final parentPath = parentNode.data['path'] as String? ?? '';
     final parentLevel = parentNode.data['level'] as num? ?? 0;
@@ -345,40 +330,10 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: ToggleButtons(
-                    isSelected: [_isSearchingCategories, !_isSearchingCategories],
-                    onPressed: (int index) {
-                      setState(() {
-                        _isSearchingCategories = index == 0;
-                        _searchController.clear();
-                        _fetchSearchData();
-                      });
-                    },
-                    children: const [
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: Text('Ангилал'),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 16),
-                        child: Text('Брэнд'),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: _isSearchingCategories ? 'Ангилал хайх...' : 'Брэнд хайх...',
+                hintText: 'Ангилал хайх...',
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
