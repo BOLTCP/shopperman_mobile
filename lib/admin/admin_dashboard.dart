@@ -6,6 +6,7 @@ import 'package:shopperman_mobile/services/category_service.dart';
 import 'package:shopperman_mobile/services/entity_relations.dart';
 import 'package:shopperman_mobile/admin/widgets/dialouges/dialouges.dart';
 import 'package:shopperman_mobile/admin/widgets/catelouge_info.dart';
+import 'package:shopperman_mobile/widgets/appBar.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -63,7 +64,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
   List<Widget> _pages() {
     return [
       _buildDashboardHome(), 
-      _buildSearchPage(),
       CategoryInfoWidget(),
       AdminProfile(adminUuid: _adminUuid!),
     ];
@@ -73,10 +73,24 @@ class _AdminDashboardState extends State<AdminDashboard> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final state = GoRouterState.of(context);
-    if (state.extra is Map<String, dynamic>) {
-      _adminUuid = (state.extra as Map<String, dynamic>)['adminUuid'] as String?;
-    } else if (state.extra is String?) {
-      _adminUuid = state.extra as String?;
+    final extra = state.extra;
+
+    if (extra is Map<String, dynamic>) {
+      final newAdminUuid = extra['adminUuid'] as String?;
+      final newIndex = extra['selectedPageIndex'] as int?;
+
+      if (newAdminUuid != _adminUuid || (newIndex != null && newIndex != _selectedIndex)) {
+        setState(() {
+          _adminUuid = newAdminUuid;
+          if (newIndex != null) _selectedIndex = newIndex;
+        });
+      }
+    } else if (extra is String?) {
+      if (extra != _adminUuid) {
+        setState(() {
+          _adminUuid = extra;
+        });
+      }
     }
   }
 
@@ -153,127 +167,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final isVerySmallScreen = screenWidth <= 320;
     
     return Scaffold(
-      appBar: AppBar(
-        primary: true,
-        elevation: 10,
-        backgroundColor: Colors.blue,
-        titleTextStyle: TextStyle(color: Colors.white, fontSize: isSmallScreen ? 18 : 20),
-        title: Row(
-          mainAxisSize: MainAxisSize.max,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Row(
-                spacing: isVerySmallScreen ? 2.0 : 4.0,
-                children:[
-                  Text('shopperman',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: isVerySmallScreen ? 18 : isSmallScreen ? 20 : 24,
-                      shadows: [
-                        Shadow(
-                          color: Colors.black,
-                          offset: Offset(1, 1),
-                          blurRadius: 1,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!isVerySmallScreen) ...[
-                    Column(
-                      children: [
-                        SizedBox(
-                          width: isSmallScreen ? 45 : 50,
-                          child: Text('бараа нэмнэ.',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: isSmallScreen ? 10 : 12,
-                              shadows: [
-                              Shadow(
-                                color: Colors.black,
-                                offset: Offset(1, 1),
-                                blurRadius: 1,
-                              ),
-                            ],
-                            ),
-                            softWrap: true,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: EdgeInsets.only(right: isSmallScreen ? 12.0 : 18.0),
-            child: Row(
-              spacing: isSmallScreen ? 6 : 10,
-              children: [
-                Container(
-                  width: isSmallScreen ? 32 : 40,
-                  height: isSmallScreen ? 32 : 40,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white),
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(isSmallScreen ? 32 : 40),
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    iconSize: isSmallScreen ? 18 : 24,
-                    icon: const Icon(Icons.search),
-                    onPressed: () {
-                      // Navigate to search
-                    },
-                  ),
-                ),
-                Container(
-                  width: isSmallScreen ? 32 : 40,
-                  height: isSmallScreen ? 32 : 40,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white),
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(isSmallScreen ? 32 : 40),
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    iconSize: isSmallScreen ? 18 : 24,
-                    icon: const Icon(Icons.notifications_outlined),
-                    onPressed: () {
-                      context.push('/notifications');
-                    },
-                  ),
-                ),
-                Container(
-                  width: isSmallScreen ? 32 : 40,
-                  height: isSmallScreen ? 32 : 40,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.white),
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(isSmallScreen ? 32 : 40),
-                  ),
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    iconSize: isSmallScreen ? 18 : 24,
-                    icon: const Icon(Icons.shopping_cart_outlined),
-                    onPressed: () {
-                      context.push('/cart');
-                    },
-                  ),
-                ),
-              ],
-            ),
-          )
-        ],
-      ),
+      appBar: appBarWidget(context, screenWidth, isSmallScreen, isVerySmallScreen),
       body: _pages()[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         selectedItemColor: Colors.blue,
@@ -295,10 +189,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
           BottomNavigationBarItem(
             icon: Icon(Icons.explore),
             label: 'Хайлт',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.category),
-            label: 'Ангилал',
           ),
           BottomNavigationBarItem(
             icon: Icon(Icons.person),

@@ -9,6 +9,7 @@ import 'pages/home_page.dart';
 import 'pages/personal_information.dart';
 import 'pages/notifications_page.dart';
 import './admin/admin_dashboard.dart';
+import './admin/widgets/products/filtered_page_navigation.dart';
 
 Future<void> main() async {
   await dotenv.load(fileName: ".env");
@@ -67,7 +68,33 @@ final GoRouter router = GoRouter(
         return AdminPersonalInformation(adminUuid: adminUuid);
       },
     ),
-  ],
+    GoRoute(
+      path: '/filtered_page_navigation',
+      name: 'filtered_page_navigation',
+      builder: (context, state) {
+        String categoryId;
+        String categoryName;
+        String? categoryPath;
+        
+        if (state.extra is Map<String, dynamic>) {
+          final extra = state.extra as Map<String, dynamic>;
+          categoryId = extra['categoryId'] as String? ?? '';
+          categoryName = extra['categoryName'] as String? ?? '';
+          categoryPath = extra['categoryPath'] as String?;
+        } else {
+          categoryId = '';
+          categoryName = '';
+          categoryPath = null;
+        }
+        
+        return FilteredPageNavigation(
+          categoryId: categoryId,
+          categoryName: categoryName,
+          categoryPath: categoryPath,
+        );
+      },
+    ),
+  ],  
 );
 
 class MyApp extends StatelessWidget {

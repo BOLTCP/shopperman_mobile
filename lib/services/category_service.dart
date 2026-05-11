@@ -5,6 +5,7 @@ class CategoryService {
     required String catName,
     String? slug,
     String? path,
+    String? pathString,
     int? level,
     String? iconUrl,
     Map<String, dynamic>? specSchema,
@@ -18,6 +19,7 @@ class CategoryService {
             'path': path,
             'level': level,
             'icon_url': iconUrl,
+            'path_string': pathString,
             'spec_schema': specSchema,
           })
           .select()
@@ -34,7 +36,7 @@ class CategoryService {
     try {
       final response = await Supabase.instance.client
           .from('categories')
-          .select('uuid, cat_name, path, icon_url, level, slug')
+          .select('uuid, cat_name, path, path_string, icon_url, level, slug')
           .order('created_at', ascending: false);
 
       return response;
@@ -63,14 +65,17 @@ class CategoryService {
     }
   }
 
-  static Future<List<Map<String, dynamic>>> getChildrenByPath(String parentPath) async {
+  static Future<List<Map<String, dynamic>>> getChildrenByPath(String parentPath, num parentLevel) async {
     try {
+      print('hrere');
       final response = await Supabase.instance.client
           .from('categories')
           .select('uuid, cat_name, path, icon_url, level, slug')
-          .ilike('path', '$parentPath%')
+          .ilike('path_string', '$parentPath%')
+          .eq('level', parentLevel + 1)
+          .neq('path', parentPath)
           .order('cat_name', ascending: true);
-
+      print(response);
       return response;
     } catch (e) {
       print('Error fetching children: $e');
@@ -78,12 +83,25 @@ class CategoryService {
     }
   }
 
-  static Future<bool> deleteCategory(String uuid) async {
+  static Future<bool> deleteCategory(String uuid, String pathString, num level) async {
     try {
+
+      final hasChildren = await Supabase.instance.client
+          .from('categories')
+          .select('cat_name')
+          .ilike('path_string', '$pathString%')
+          .eq('level', level + 1)
+          .neq('uuid', uuid);
+
+      if (hasChildren.isNotEmpty) {
+        return false;
+      }
+
       await Supabase.instance.client
           .from('categories')
           .delete()
           .eq('uuid', uuid);
+
 
       return true;
     } catch (e) {
@@ -97,6 +115,7 @@ class CategoryService {
     String? catName,
     String? slug,
     String? path,
+    String? pathString,
     int? level,
     String? iconUrl,
     Map<String, dynamic>? specSchema,
@@ -107,9 +126,12 @@ class CategoryService {
       if (catName != null) updateData['cat_name'] = catName;
       if (slug != null) updateData['slug'] = slug;
       if (path != null) updateData['path'] = path;
+      if (pathString != null) updateData['path_string'] = pathString;
       if (level != null) updateData['level'] = level;
       if (iconUrl != null) updateData['icon_url'] = iconUrl;
       if (specSchema != null) updateData['spec_schema'] = specSchema;
+
+      print(updateData);
 
       await Supabase.instance.client
           .from('categories')

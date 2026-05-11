@@ -1,6 +1,67 @@
 import 'package:flutter/material.dart';
+import 'dart:convert';
 import 'package:shopperman_mobile/services/brand_service.dart';
 import 'package:shopperman_mobile/services/category_service.dart';
+
+Future<Map<String, dynamic>?> _showSpecSchemaDialog(BuildContext context, Map<String, dynamic>? existingSchema) async {
+  final TextEditingController schemaController = TextEditingController(
+    text: existingSchema != null ? const JsonEncoder.withIndent('  ').convert(existingSchema) : '{}',
+  );
+
+  return showDialog<Map<String, dynamic>>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Spec Schema (JSONB)'),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Enter JSON schema (max 2 levels, keys can go 5 deep):',
+              style: TextStyle(fontSize: 12, color: Colors.grey),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: schemaController,
+              maxLines: 10,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                hintText: '{"key": "value"}',
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Болих'),
+        ),
+        ElevatedButton(
+          onPressed: () {
+            try {
+              final schema = jsonDecode(schemaController.text);
+              if (schema is Map<String, dynamic>) {
+                Navigator.pop(context, schema);
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('JSON must be an object')),
+                );
+              }
+            } catch (e) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Invalid JSON: $e')),
+              );
+            }
+          },
+          child: const Text('Хадгалах'),
+        ),
+      ],
+    ),
+  );
+}
 
 
 void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _brandSlugController, _brandLogoUrlController, _brandWebsiteController) {
@@ -431,6 +492,7 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
     final List<bool> selectedCategoryOptions = <bool>[false, true];
     final TextEditingController levelController = TextEditingController();
     final TextEditingController childSlugController = TextEditingController();
+    final TextEditingController specSchemaController = TextEditingController();
       showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -491,6 +553,26 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                 readOnly: selectedCategoryOptions[0] ? false : true,
               ),
               const SizedBox(height: 16),
+              ElevatedButton(
+                child: const Text('Spec Schema засах'),
+                onPressed: () async {
+                  Map<String, dynamic>? currentSchema;
+                  if (specSchemaController.text.isNotEmpty) {
+                    try {
+                      currentSchema = jsonDecode(specSchemaController.text);
+                    } catch (e) {
+                      currentSchema = null;
+                    }
+                  }
+                  final result = await _showSpecSchemaDialog(context, currentSchema);
+                  if (result != null) {
+                    setState(() {
+                      specSchemaController.text = const JsonEncoder.withIndent('  ').convert(result);
+                    });
+                  }
+                }
+              ),
+              const SizedBox(height: 16),
               TextField(
                 controller: categoryIconUrlController,
                 decoration: const InputDecoration(
@@ -507,17 +589,29 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
               categoryNameController.clear();
               categorySlugController.clear();
               categoryIconUrlController.clear();
+              specSchemaController.clear();
               Navigator.pop(context);
             },
             child: const Text('Болих'),
           ),
           ElevatedButton(
             onPressed: () async {
+              Map<String, dynamic>? specSchema;
+              if (specSchemaController.text.isNotEmpty) {
+                try {
+                  specSchema = jsonDecode(specSchemaController.text);
+                } catch (e) {
+                  specSchema = null;
+                }
+              }
+              
               final result = await CategoryService.addCategory(
                   catName: categoryNameController.text,
-                  slug: childSlugController.text.isEmpty ? null : childSlugController.text,
+                  slug: childSlugController.text.isEmpty ? categorySlugController.text : childSlugController.text,
                   path: categorySlugController.text.isEmpty ? null : categorySlugController.text,
+                  pathString: selectedCategoryOptions[0] == true ? categorySlugController.text : categorySlugController.text,
                   level: int.tryParse(levelController.text),
+                  specSchema: specSchema,
                   iconUrl: categoryIconUrlController.text.isEmpty ? null : categoryIconUrlController.text,
                 );
 
@@ -528,6 +622,7 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                   categoryNameController.clear();
                   categorySlugController.clear();
                   categoryIconUrlController.clear();
+                  specSchemaController.clear();
                   Navigator.pop(context);
                 } else if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -678,12 +773,12 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                   );
                   return;
                 }
-
                 final result = await CategoryService.updateCategory(
                   uuid: selectedCategory!['uuid'],
                   catName: categoryNameController.text,
                   slug: childSlugController.text.isEmpty ? null : childSlugController.text,
                   path: categorySlugController.text.isEmpty ? null : categorySlugController.text,
+                  pathString: categorySlugController.text,
                   level: int.tryParse(levelController.text),
                   iconUrl: categoryIconUrlController.text.isEmpty ? null : categoryIconUrlController.text,
                 );
@@ -774,7 +869,11 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                   return;
                 }
 
-                final result = await CategoryService.deleteCategory(selectedCategory!['uuid']);
+                final result = await CategoryService.deleteCategory(
+                  selectedCategory!['uuid'],
+                  selectedCategory!['path_string'],
+                  selectedCategory!['level'],
+                );
 
                 if (result && mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -784,8 +883,10 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                   Navigator.pop(context);
                 } else if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Алдаа гарлаа')),
+                    const SnackBar(content: Text('Алдаа гарлаа, ангилалд дэд ангилал байна.')),
                   );
+                  selectedCategory = null;
+                  Navigator.pop(context);
                 }
               },
               style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
@@ -826,7 +927,7 @@ void showAddBrandDialog(BuildContext context, mounted, _brandNameController, _br
                 ),
                 onChanged: (value) {
                   setState(() {
-                    childSlugController.text = value;
+                    // Controller already has the correct text
                   });
                 },
               ),

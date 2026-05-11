@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shopperman_mobile/services/category_service.dart';
 
 class CategoryNode {
@@ -34,6 +35,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
   bool _isLoading = true;
   Set<String> _expandedNodes = {};
   Set<String> _loadedPaths = {}; // Track which paths have been loaded
+  bool _isSearchingCategories = true; // Toggle between category and brand search
 
   @override
   void initState() {
@@ -188,6 +190,10 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
             debugPrint('Parent not found for path: $parentPath, adding as root node');
             rootNodes.add(node);
           }
+        } else {
+          // Single segment path (e.g., "electronics") - treat as root node
+          debugPrint('Single segment path: $path, adding as root node');
+          rootNodes.add(node);
         }
       }
     }
@@ -205,6 +211,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
     final isExpanded = _expandedNodes.contains(node.id);
     final path = category['path'] as String? ?? '';
     final hasChildren = node.children.isNotEmpty;
+    final isRootCategory = path.isEmpty || !path.contains('.');
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -241,9 +248,24 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
             ),
           ],
         ),
-        trailing: hasChildren || path.isNotEmpty
-            ? Icon(isExpanded ? Icons.expand_less : Icons.expand_more)
-            : null,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!isRootCategory)
+              IconButton(
+                icon: const Icon(Icons.arrow_forward_ios, size: 16),
+                onPressed: () {
+                  context.go('/filtered_page_navigation', extra: {
+                    'categoryId': node.id,
+                    'categoryName': node.label,
+                    'categoryPath': path,
+                  });
+                },
+              ),
+            if (hasChildren || path.isNotEmpty)
+              Icon(isExpanded ? Icons.expand_less : Icons.expand_more),
+          ],
+        ),
         onExpansionChanged: (expanded) async {
           if (expanded) {
             setState(() {
@@ -253,9 +275,8 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
             await _loadChildrenForNode(node);
           } else {
             setState(() {
-              _expandedNodes.remove(node.id);
-              // Clear children when collapsed
-              node.children.clear();
+              // Recursively clear all expanded states and children
+              _clearNodeRecursively(node);
             });
           }
         },
@@ -266,24 +287,44 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
     );
   }
 
+  void _clearNodeRecursively(CategoryNode node) {
+    // Remove this node from expanded set
+    _expandedNodes.remove(node.id);
+    
+    // Recursively clear all children
+    for (final child in node.children) {
+      _clearNodeRecursively(child);
+    }
+    
+    // Clear children list
+    node.children.clear();
+  }
+
   Future<void> _loadChildrenForNode(CategoryNode parentNode) async {
     final parentPath = parentNode.data['path'] as String? ?? '';
+    final parentLevel = parentNode.data['level'] as num? ?? 0;
     debugPrint('Loading children for parent path: $parentPath');
     
     try {
-      print('heasfdre');
-      final children = await CategoryService.getChildrenByPath(parentPath);
+      final children = await CategoryService.getChildrenByPath(parentPath, parentLevel);
       
       if (mounted) {
         setState(() {
-          // Add loaded children to parent node
+          // Add loaded children to parent node, avoiding duplicates
+          final existingChildIds = parentNode.children.map((child) => child.id).toSet();
           for (final childData in children) {
-            final childNode = CategoryNode(
-              id: childData['uuid'] ?? '',
-              label: childData['cat_name'] ?? 'Нэр байхгүй',
-              data: childData,
-            );
-            parentNode.children.add(childNode);
+            final childUuid = childData['uuid'] as String?;
+            if (childUuid != null && !existingChildIds.contains(childUuid)) {
+              final childNode = CategoryNode(
+                id: childUuid,
+                label: childData['cat_name'] ?? 'Нэр байхгүй',
+                data: childData,
+              );
+              parentNode.children.add(childNode);
+              debugPrint('Added child ${childData['cat_name']} to parent ${parentNode.label}');
+            } else {
+              debugPrint('Skipping duplicate child ${childData['cat_name']}');
+            }
           }
         });
       }
@@ -304,10 +345,40 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: ToggleButtons(
+                    isSelected: [_isSearchingCategories, !_isSearchingCategories],
+                    onPressed: (int index) {
+                      setState(() {
+                        _isSearchingCategories = index == 0;
+                        _searchController.clear();
+                        _fetchSearchData();
+                      });
+                    },
+                    children: const [
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: Text('Ангилал'),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: Text('Брэнд'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
-                hintText: 'Ангилал хайх...',
+                hintText: _isSearchingCategories ? 'Ангилал хайх...' : 'Брэнд хайх...',
                 prefixIcon: const Icon(Icons.search),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
