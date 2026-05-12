@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:shopperman_mobile/admin/admin_personal_information.dart';
+import 'package:shopperman_mobile/features/admin/pages/admin_personal_information.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:go_router/go_router.dart';
-import 'pages/login_page.dart';
-import 'pages/signup_page.dart';
-import 'pages/home_page.dart';
-import 'pages/personal_information.dart';
-import 'pages/notifications_page.dart';
-import './admin/admin_dashboard.dart';
-import './admin/widgets/products/filtered_page_navigation.dart';
+import 'features/auth/login_page.dart';
+import 'features/auth/signup_page.dart';
+import 'features/home/home_page.dart';
+import 'features/profile/personal_information.dart';
+import 'features/notifications/notifications_page.dart';
+import 'features/admin/pages/admin_dashboard.dart';
+import 'features/admin/widgets/filtered_page.dart';
+import 'features/catalog/filtered_page.dart';
 
 Future<void> main() async {
   await dotenv.load(fileName: ".env");
@@ -94,7 +95,19 @@ final GoRouter router = GoRouter(
         );
       },
     ),
-  ],  
+    GoRoute(
+      path: '/user_filtered_page_navigation',
+      name: 'user_filtered_page_navigation',
+      builder: (context, state) {
+        final extra = state.extra as Map<String, dynamic>? ?? {};
+        return UserFilteredPageNavigation(
+          categoryId: extra['categoryId'] as String? ?? '',
+          categoryName: extra['categoryName'] as String? ?? '',
+          categoryPath: extra['categoryPath'] as String?,
+        );
+      },
+    ),
+  ],
 );
 
 class MyApp extends StatelessWidget {

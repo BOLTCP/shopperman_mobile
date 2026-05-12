@@ -1,0 +1,57 @@
+Looking at your schema, here's a comprehensive gap analysis for a fully operational e-commerce system:
+🛒 Core Missing: Orders & Transactions
+This is the biggest gap — you have products but nowhere to record purchases.
+orders — master order record
+* uuid, user_uuid → profiles, status (pending/confirmed/shipped/delivered/cancelled), total_amount, currency, shipping_address, billing_address, created_at, updated_at
+order_items — line items per order
+* uuid, order_uuid → orders, product_uuid → products, quantity, unit_price, discount_price, snapshot_specs (jsonb — freeze product state at purchase time)
+payments — payment records
+* uuid, order_uuid, amount, currency, provider (stripe/paypal/etc), provider_tx_id, status, paid_at, metadata jsonb
+
+🚚 Shipping & Fulfillment
+shipments
+* uuid, order_uuid, tracking_number, carrier, status, shipped_at, estimated_delivery, delivered_at
+shipping_zones + shipping_rates — if you need variable shipping cost by region
+
+🛍️ Shopping Cart & Wishlist
+carts + cart_items
+* Persistent cart (survives logout), linked to user_uuid, holds product_uuid + quantity
+wishlists + wishlist_items
+* user_uuid, product_uuid, added_at
+
+⭐ Reviews & Ratings
+product_reviews
+* uuid, product_uuid, user_uuid, rating (1–5), title, body, is_verified_purchase, created_at
+
+🏷️ Promotions & Discounts
+coupons / discount_codes
+* code, type (percent/fixed), value, min_order_amount, max_uses, used_count, valid_from, valid_until, is_active
+order_coupons — junction to track which coupon applied to which order
+
+📦 Inventory & Variants
+Your current products table has a flat stock_quantity. If products have variants (size, color, etc.) you'll need:
+product_variants
+* uuid, product_uuid, sku, variant_options jsonb ({"color": "red", "size": "XL"}), stock_quantity, price_override
+inventory_logs — audit trail of stock changes
+* product_uuid, variant_uuid, delta, reason, created_at
+
+📬 Addresses (normalized)
+Right now address is a single text field on profiles. For orders you'll want:
+user_addresses
+* uuid, user_uuid, label (home/work), street, city, state, postal_code, country, is_default
+
+🔔 Notifications & Activity
+notifications
+* uuid, user_uuid, type (order_update/promo/etc), title, body, is_read, created_at
+audit_logs (admin side)
+* Who changed what product/category/price and when
+
+📊 Summary of Priority
+Priority	What
+🔴 Critical	orders, order_items, payments mandatory
+🔴 Critical	carts, cart_items mandatory
+🟠 High	shipments, user_addresses mandatory
+🟠 High	product_variants, inventory_logs optional
+🟡 Medium	product_reviews, coupons optional
+🟢 Nice to have	wishlists, notifications, audit_logs optional
+One design note: your products.specs jsonb + categories.spec_schema pattern is solid for a flexible catalogue — just make sure order_items.snapshot_specs freezes the product state at checkout so historical orders don't drift if a product is edited later.
