@@ -84,7 +84,7 @@ class _UserFilteredPageNavigationState
         padding: const EdgeInsets.fromLTRB(16, 8, 28, 16),
         physics: const NeverScrollableScrollPhysics(),
         children: pageProducts
-            .map((p) => UserProductBriefDescriptionTile(productData: p))
+            .map((p) => UserProductBriefDescriptionTile(productData: p, categoryName: widget.categoryName))
             .toList(),
       ));
     }
@@ -135,7 +135,7 @@ class _UserFilteredPageNavigationState
                 decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12)),
-                child: Text('${_allProducts.length}',
+                child: Text('${_allProducts.length} бүтээгдэхүүн',
                     style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -165,9 +165,9 @@ class _UserFilteredPageNavigationState
                 const SizedBox(width: 8),
                 _pill(Icons.bolt_rounded, 'Шинэ'),
                 const SizedBox(width: 8),
-                _pill(Icons.arrow_upward_rounded, 'Үнэ ↑'),
+                _pill(Icons.arrow_upward_rounded, 'Үнэ'),
                 const SizedBox(width: 8),
-                _pill(Icons.arrow_downward_rounded, 'Үнэ ↓'),
+                _pill(Icons.arrow_downward_rounded, 'Үнэ'),
               ]),
             ),
           ),

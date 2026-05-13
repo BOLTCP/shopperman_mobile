@@ -135,7 +135,7 @@ class _FilteredPageNavigationState extends State<FilteredPageNavigation> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          '${_allProducts.length} бүтээгдэхүүн',
+                          '${_allProducts.length} бүтээгдэхүүн байна',
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -164,9 +164,9 @@ class _FilteredPageNavigationState extends State<FilteredPageNavigation> {
                   const SizedBox(width: 8),
                   _FilterPill(icon: Icons.bolt_rounded, label: 'Шинэ', filled: false),
                   const SizedBox(width: 8),
-                  _FilterPill(icon: Icons.arrow_upward_rounded, label: 'Үнэ ↑', filled: false),
+                  _FilterPill(icon: Icons.arrow_upward_rounded, label: 'Үнэ', filled: false),
                   const SizedBox(width: 8),
-                  _FilterPill(icon: Icons.arrow_downward_rounded, label: 'Үнэ ↓', filled: false),
+                  _FilterPill(icon: Icons.arrow_downward_rounded, label: 'Үнэ', filled: false),
                 ],
               ),
             ),

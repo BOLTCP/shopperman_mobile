@@ -96,7 +96,7 @@ class _HomePageState extends State<HomePage> {
           type: BottomNavigationBarType.fixed,
           items: const [
             BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Нүүр'),
-            BottomNavigationBarItem(icon: Icon(Icons.explore_rounded), label: 'Хайлт'),
+            BottomNavigationBarItem(icon: Icon(Icons.shopping_basket_rounded), label: 'Дэлгүүр хэсэх'),
             BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Бүртгэл'),
           ],
         ),
@@ -382,6 +382,8 @@ class _ProfilePageState extends State<ProfilePage> {
         .select()
         .eq('uuid', widget.userUuid!)
         .maybeSingle();
+
+      print(data);
       setState(() {
         profile = data;
       });

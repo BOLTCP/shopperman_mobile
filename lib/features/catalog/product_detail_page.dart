@@ -1,0 +1,1112 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shopperman_mobile/services/cart_service.dart';
+import 'package:shopperman_mobile/services/product_service.dart';
+import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
+
+class ProductDetailPage extends StatefulWidget {
+  final Map<String, dynamic> productData;
+  const ProductDetailPage({super.key, required this.productData});
+
+  @override
+  State<ProductDetailPage> createState() => _ProductDetailPageState();
+}
+
+class _ProductDetailPageState extends State<ProductDetailPage> {
+  // ── Controllers ─────────────────────────────────────────
+  final PageController _imgController = PageController();
+  final ScrollController _scrollCtrl = ScrollController();
+
+  // ── State ───────────────────────────────────────────────
+  int _imgIndex = 0;
+  int _qty = 1;
+  bool _isFav = false;
+  bool _showFloater = false;
+  bool _descExpanded = false;
+  List<String> _images = [];
+  List<Map<String, dynamic>> _related = [];
+  bool _relatedLoading = true;
+
+  // ── Parsed fields ───────────────────────────────────────
+  late final Map<String, dynamic> _p;
+  late final String _name;
+  late final double _base;
+  late final double? _disc;
+  late final int _discPct;
+  late final String? _brandName;
+  late final String? _brandLogo;
+  late final String? _sku;
+  late final String? _categoryName;
+  late final String? _categoryPath;
+  late final Map<String, dynamic> _specs;
+
+  @override
+  void initState() {
+    super.initState();
+    _p = widget.productData;
+    _name = (_p['name'] as String?) ?? 'Нэр байхгүй';
+    _base = ((_p['base_price'] as num?) ?? 0).toDouble();
+    _disc = (_p['discount_price'] as num?)?.toDouble();
+    _discPct = (_disc != null && _base > 0)
+        ? ((_base - _disc) / _base * 100).round()
+        : 0;
+    final brands = _p['brands'] as Map<String, dynamic>?;
+    _brandName = brands?['brand_name'] as String?;
+    _brandLogo = brands?['logo_url'] as String?;
+    _sku = _p['sku'] as String?;
+    _categoryName = _p['category_path_string'] as String?;
+    _categoryPath = _p['category_path_string'] as String?;
+    _specs = (_p['specs'] as Map<String, dynamic>?) ?? {};
+
+    // Images
+    final raw = _p['images_url'];
+    if (raw is List && raw.isNotEmpty) {
+      _images = raw.map((e) => e.toString()).toList();
+    } else if (_p['thumbnail_url'] != null) {
+      _images = [_p['thumbnail_url'] as String];
+    }
+
+    _scrollCtrl.addListener(_onScroll);
+    _loadRelated();
+  }
+
+  void _onScroll() {
+    final show = _scrollCtrl.offset > 500;
+    if (show != _showFloater) setState(() => _showFloater = show);
+  }
+
+  Future<void> _loadRelated() async {
+    if (_categoryPath == null || _categoryPath.isEmpty) {
+      setState(() => _relatedLoading = false);
+      return;
+    }
+    final products =
+        await ProductService.getProductsByCategoryPath(_categoryPath);
+    if (mounted) {
+      setState(() {
+        _related = products
+            .where((p) => p['uuid'] != _p['uuid'])
+            .toList();
+        _relatedLoading = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _imgController.dispose();
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  // ── Helpers ─────────────────────────────────────────────
+  String _fmt(double v) {
+    if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(1)}M₮';
+    if (v >= 1000) {
+      final s = v.toStringAsFixed(0);
+      final buf = StringBuffer();
+      for (int i = 0; i < s.length; i++) {
+        if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+        buf.write(s[i]);
+      }
+      return '${buf}₮';
+    }
+    return '${v.toStringAsFixed(0)}₮';
+  }
+
+  void _copy(String text) {
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Хуулсан'),
+      duration: Duration(seconds: 1),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  void _share() {
+    final text = '$_name\n${_disc != null ? _fmt(_disc) : _fmt(_base)}';
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      content: Text('Clipboard-д хуулагдлаа'),
+      duration: Duration(seconds: 1),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  // ── Description dialog ──────────────────────────────────
+  void _openDescDialog() {
+    final desc = (_p['description'] as String?) ??
+        (_specs.entries.map((e) => '${e.key}: ${e.value}').join('\n'));
+    showDialog(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (_) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 40),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          // Header
+          Container(
+            padding: const EdgeInsets.fromLTRB(20, 18, 16, 14),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+            ),
+            child: Row(children: [
+              const Expanded(
+                child: Text('Дэлгэрэнгүй мэдээлэл',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1E293B))),
+              ),
+              _iconBtn(Icons.copy_rounded, () => _copy(desc)),
+              const SizedBox(width: 4),
+              _iconBtn(Icons.share_rounded, _share),
+              const SizedBox(width: 4),
+              _iconBtn(Icons.arrow_back_rounded, () => Navigator.pop(context)),
+            ]),
+          ),
+          // Body
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: desc.isNotEmpty
+                  ? Text(desc,
+                      style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF475569),
+                          height: 1.7))
+                  : const Text('Тайлбар байхгүй',
+                      style:
+                          TextStyle(color: Color(0xFF94A3B8), fontSize: 14)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _iconBtn(IconData icon, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, size: 17, color: const Color(0xFF64748B)),
+      ),
+    );
+  }
+
+  // ── Quantity selector ────────────────────────────────────
+  Widget _qtySelector({bool compact = false}) {
+    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 99;
+    return Container(
+      height: compact ? 44 : 48,
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const SizedBox(width: 10),
+        const Text('Тоо ширхэг',
+            style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF64748B))),
+        const SizedBox(width: 8),
+        GestureDetector(
+          onTap: () => _showQtyPicker(stock),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('$_qty',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w700)),
+              const SizedBox(width: 4),
+              const Icon(Icons.keyboard_arrow_down_rounded,
+                  size: 16, color: Color(0xFF64748B)),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 10),
+      ]),
+    );
+  }
+
+  void _showQtyPicker(int max) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (_) => SizedBox(
+        height: 300,
+        child: Column(children: [
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+                color: const Color(0xFFCBD5E1),
+                borderRadius: BorderRadius.circular(2)),
+          ),
+          const SizedBox(height: 16),
+          const Text('Тоо ширхэг сонгох',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1E293B))),
+          const SizedBox(height: 12),
+          Expanded(
+            child: ListView.builder(
+              itemCount: max.clamp(1, 99),
+              itemBuilder: (_, i) {
+                final v = i + 1;
+                return ListTile(
+                  title: Text('$v',
+                      style: TextStyle(
+                          fontWeight: _qty == v
+                              ? FontWeight.w700
+                              : FontWeight.w500)),
+                  trailing: _qty == v
+                      ? const Icon(Icons.check_rounded,
+                          color: Color(0xFFFF5A7D))
+                      : null,
+                  onTap: () {
+                    setState(() => _qty = v);
+                    Navigator.pop(context);
+                  },
+                );
+              },
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  // ── Cart/Buy buttons ─────────────────────────────────────
+  Future<void> _addToCart() async {
+    // Show feedback immediately — don't wait for the network call
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('$_qty ширхэг $_sku сагсанд нэмэгдлээ'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFF1E293B),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+
+    try {
+      await CartService.addToCart(
+        productUuid: _p['uuid'] as String,
+        productName: _name,
+        basePrice: _base,
+        discountPrice: _disc,
+        thumbnailUrl: _p['thumbnail_url'] as String?,
+        sku: _sku,
+        quantity: _qty,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Алдаа: $e'),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFFEF4444),
+          ),
+        );
+    }
+  }
+
+  Widget _cartBtn({required bool compact}) {
+    return Expanded(
+      flex: 3,
+      child: SizedBox(
+        height: compact ? 44 : 50,
+        child: OutlinedButton(
+          onPressed: _addToCart,
+          style: OutlinedButton.styleFrom(
+            side: const BorderSide(color: Color(0xFFFF5A7D), width: 1.5),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: compact
+              ? const Icon(Icons.shopping_cart_rounded, size: 20)
+              : const Text('Сагсанд нэмэх',
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFFF5A7D))),
+        ),
+      ),
+    );
+  }
+
+  Widget _buyBtn({required bool compact}) {
+    return Expanded(
+      flex: 3,
+      child: SizedBox(
+        height: compact ? 44 : 50,
+        child: ElevatedButton(
+          onPressed: () {},
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFFF5A7D),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: compact
+              ? const Icon(Icons.payment, size: 20)
+              : const Text('Худалдан авах',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    );
+  }
+
+  Widget _appBarIconBtn(IconData icon, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Icon(icon, color: Colors.white, size: 18),
+        ),
+      );
+
+  // ── BUILD ────────────────────────────────────────────────
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFF),
+      body: Stack(children: [
+        CustomScrollView(
+          controller: _scrollCtrl,
+          slivers: [
+            // ── AppBar ──────────────────────────────────
+            SliverAppBar(
+              backgroundColor: const Color(0xFF1E293B),
+              elevation: 0,
+              pinned: true,
+              floating: false,
+              automaticallyImplyLeading: false,
+              titleSpacing: 0,
+              title: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(children: [
+                  GestureDetector(
+                    onTap: () => context.pop(),
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: const Icon(Icons.arrow_back_ios_rounded,
+                          size: 16, color: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white)),
+                        if (_categoryName != null && _categoryName.isNotEmpty)
+                          Text(
+                            _categoryName.split('.').last,
+                            style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.white.withValues(alpha: 0.65)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _appBarIconBtn(Icons.search_rounded, () {}),
+                  const SizedBox(width: 6),
+                  _appBarIconBtn(Icons.notifications_outlined,
+                      () => context.push('/notifications')),
+                  const SizedBox(width: 6),
+                  _appBarIconBtn(Icons.shopping_cart_outlined,
+                      () => context.push('/cart')),
+                ]),
+              ),
+            ),
+
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ── SECTION 1: Image Hero ────────────────
+                  _buildImageHero(),
+
+                  // ── Brand + action buttons ───────────────
+                  _buildBrandRow(),
+
+                  // ── Divider ──────────────────────────────
+                  const Divider(height: 1, color: Color(0xFFE2E8F0)),
+
+                  // ── Product title + codes ────────────────
+                  _buildTitleSection(),
+
+                  // ── Info chips ───────────────────────────
+                  _buildInfoChips(),
+
+                  // ── SECTION 2: Price + qty + cart ────────
+                  _buildPriceSection(),
+
+                  // ── Payment placeholder ──────────────────
+                  _buildPaymentPlaceholder(),
+
+                  // ── SECTION 3: Description ───────────────
+                  _buildDescriptionSection(),
+
+                  // ── Rating placeholder ───────────────────
+                  _buildRatingPlaceholder(),
+
+                  const SizedBox(height: 12),
+                ],
+              ),
+            ),
+
+            // ── SECTION 4: Related products ──────────────
+            SliverToBoxAdapter(child: _buildRelatedHeader()),
+            _relatedLoading
+                ? const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(
+                          child: CircularProgressIndicator(
+                              color: Color(0xFFFF5A7D), strokeWidth: 2.5)),
+                    ),
+                  )
+                : _related.isEmpty
+                    ? const SliverToBoxAdapter(child: SizedBox.shrink())
+                    : SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                        sliver: SliverGrid.count(
+                          crossAxisCount: 2,
+                          childAspectRatio: 0.60,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          children: _related
+                              .map((p) => UserProductBriefDescriptionTile(
+                                  productData: p,
+                                  categoryName: _categoryName))
+                              .toList(),
+                        ),
+                      ),
+          ],
+        ),
+        // ── Floater bar ─────────────────────────────────
+        if (_showFloater)
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: _buildFloaterBar(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────
+  // Section builders
+  // ─────────────────────────────────────────────────────────
+
+  Widget _buildImageHero() {
+    return Container(
+      color: Colors.white,
+      child: Column(children: [
+        SizedBox(
+          height: 300,
+          child: Stack(children: [
+            PageView.builder(
+              controller: _imgController,
+              itemCount: _images.isEmpty ? 1 : _images.length,
+              onPageChanged: (i) => setState(() => _imgIndex = i),
+              itemBuilder: (_, i) {
+                final url = _images.isEmpty ? '' : _images[i];
+                return InteractiveViewer(
+                  minScale: 1.0,
+                  maxScale: 4.0,
+                  child: url.isNotEmpty
+                      ? Image.network(url,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => _imgPlaceholder())
+                      : _imgPlaceholder(),
+                );
+              },
+            ),
+            // Zoom hint bottom-left
+            Positioned(
+              bottom: 12,
+              left: 16,
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.zoom_in_rounded,
+                    size: 18, color: Color(0xFF64748B)),
+              ),
+            ),
+            // Image counter top-right
+            if (_images.length > 1)
+              Positioned(
+                top: 12,
+                right: 16,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text('${_imgIndex + 1}/${_images.length}',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700)),
+                ),
+              ),
+            // Discount badge
+            if (_discPct > 0)
+              Positioned(
+                top: 12,
+                left: 16,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text('-$_discPct%',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800)),
+                ),
+              ),
+          ]),
+        ),
+        // Image dots
+        if (_images.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 4),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(_images.length, (i) {
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: _imgIndex == i ? 20 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: _imgIndex == i
+                        ? const Color(0xFFFF5A7D)
+                        : const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                );
+              }),
+            ),
+          ),
+        const SizedBox(height: 8),
+      ]),
+    );
+  }
+
+  Widget _buildBrandRow() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      child: Row(children: [
+        // Brand avatar + name
+        if (_brandLogo != null && _brandLogo.isNotEmpty)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Image.network(_brandLogo,
+                width: 36,
+                height: 36,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => _brandPlaceholder()),
+          )
+        else
+          _brandPlaceholder(),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(_brandName ?? 'Брэнд',
+              style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: Color(0xFF1E293B))),
+        ),
+        // Action buttons
+        _iconBtn(Icons.bar_chart_rounded, () {}),
+        const SizedBox(width: 8),
+        _iconBtn(
+          _isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+          () => setState(() => _isFav = !_isFav),
+        ),
+        const SizedBox(width: 8),
+        _iconBtn(Icons.share_rounded, _share),
+        const SizedBox(width: 8),
+        _iconBtn(Icons.content_copy_rounded,
+            () => _copy('${_categoryPath ?? ''}/${_p['uuid'] ?? ''}')),
+      ]),
+    );
+  }
+
+  Widget _buildTitleSection() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(_name,
+            style: const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF1E293B),
+                height: 1.3)),
+        const SizedBox(height: 6),
+        Row(children: [
+          if (_categoryName != null && _categoryName.isNotEmpty) ...[
+            Text(_categoryName.split('.').last,
+                style: const TextStyle(
+                    fontSize: 13, color: Color(0xFF64748B))),
+            const SizedBox(width: 8),
+          ],
+          if (_sku != null && _sku.isNotEmpty)
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text('#$_sku',
+                  style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF64748B),
+                      fontWeight: FontWeight.w600)),
+            ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _buildInfoChips() {
+    final barCode = _sku ?? '-';
+    final ageGroup =
+        (_specs['age_group'] ?? _specs['age_category'] ?? '-').toString();
+    final color =
+        (_specs['color'] ?? _specs['main_color'] ?? '-').toString();
+
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Row(children: [
+        _chip('Барааны код', barCode),
+        const SizedBox(width: 8),
+        _chip('Насны ангилал', ageGroup),
+        const SizedBox(width: 8),
+        _chip('Өнгө', color),
+      ]),
+    );
+  }
+
+  Widget _chip(String label, String value) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 9, color: Color(0xFF94A3B8))),
+          const SizedBox(height: 3),
+          Text(value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1E293B))),
+        ]),
+      ),
+    );
+  }
+
+  Widget _buildPriceSection() {
+    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 0;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // Price row
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          // Left: sale price
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Хямдарсан үнэ',
+                style:
+                    TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+            const SizedBox(height: 2),
+            Text(_disc != null ? _fmt(_disc) : _fmt(_base),
+                style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFFF5A7D))),
+            if (_discPct > 0)
+              Container(
+                margin: const EdgeInsets.only(top: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF5A7D).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text('-$_discPct%',
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFFF5A7D))),
+              ),
+          ]),
+          const Spacer(),
+          // Right: original price
+          if (_disc != null)
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const Text('Анхны үнэ',
+                  style:
+                      TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+              const SizedBox(height: 2),
+              Text(_fmt(_base),
+                  style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF94A3B8),
+                      decoration: TextDecoration.lineThrough,
+                      decorationColor: Color(0xFF94A3B8))),
+              Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text('Хэмнэлт: ${_fmt(_base - _disc)}',
+                      style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFEF4444))),
+                ),
+            ]),
+        ]),
+        const SizedBox(height: 6),
+        if (stock > 0)
+          Text('$stock ширхэг бэлэн байна',
+              style: const TextStyle(
+                  fontSize: 12, color: Color(0xFF64748B)))
+        else
+          const Text('Дууссан',
+              style: TextStyle(
+                  fontSize: 12,
+                  color: Color(0xFFEF4444),
+                  fontWeight: FontWeight.w600)),
+        const SizedBox(height: 16),
+        const Divider(height: 1, color: Color(0xFFE2E8F0)),
+        const SizedBox(height: 16),
+        // Qty + buttons
+        Row(children: [
+          _qtySelector(),
+          const SizedBox(width: 12),
+          _cartBtn(compact: true),
+          const SizedBox(width: 8),
+          _buyBtn(compact: true),
+        ]),
+        const SizedBox(height: 16),
+        // Payment placeholder
+      ]),
+    );
+  }
+
+  Widget _buildPaymentPlaceholder() {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Зээл авах төрлүүд',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1E293B))),
+        const SizedBox(height: 12),
+        Container(
+          height: 100,
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFF),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: const Color(0xFFE2E8F0), style: BorderStyle.solid),
+          ),
+          child: const Center(
+            child: Text('Төлбөрийн аргуудыг удахгүй нэмнэ',
+                style: TextStyle(
+                    fontSize: 13, color: Color(0xFFCBD5E1))),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _buildDescriptionSection() {
+    final specs = _specs;
+    final descText =
+        (_p['description'] as String?) ?? '';
+    final hasContent = specs.isNotEmpty || descText.isNotEmpty;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Text('Дэлгэрэнгүй мэдээлэл',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF1E293B))),
+          const Spacer(),
+          GestureDetector(
+            onTap: _openDescDialog,
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('Дэлгэрэнгүй',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF64748B),
+                        fontWeight: FontWeight.w600)),
+                SizedBox(width: 4),
+                Icon(Icons.open_in_new_rounded,
+                    size: 13, color: Color(0xFF64748B)),
+              ]),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 14),
+        if (specs.isNotEmpty) ...[
+          Table(
+            border: TableBorder.all(color: const Color(0xFFE2E8F0)),
+            columnWidths: const {
+              0: FlexColumnWidth(1.2),
+              1: FlexColumnWidth(2),
+            },
+            children: specs.entries
+                .take(_descExpanded ? specs.length : 4)
+                .map((e) => TableRow(children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        child: Text(e.key,
+                            style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF64748B))),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        child: Text(e.value.toString(),
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF1E293B))),
+                      ),
+                    ]))
+                .toList(),
+          ),
+          if (specs.length > 4)
+            TextButton(
+              onPressed: () =>
+                  setState(() => _descExpanded = !_descExpanded),
+              child: Text(_descExpanded ? 'Хураах' : 'Дэлгэрэнгүй харах',
+                  style: const TextStyle(
+                      color: Color(0xFFFF5A7D),
+                      fontWeight: FontWeight.w600)),
+            ),
+        ] else if (!hasContent)
+          const Text('Тайлбар байхгүй',
+              style:
+                  TextStyle(color: Color(0xFF94A3B8), fontSize: 13)),
+        if (descText.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(descText,
+              maxLines: _descExpanded ? null : 3,
+              overflow:
+                  _descExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+              style: const TextStyle(
+                  fontSize: 13,
+                  color: Color(0xFF475569),
+                  height: 1.6)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _buildRatingPlaceholder() {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Үнэлгээ, сэтгэгдэл',
+            style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF1E293B))),
+        const SizedBox(height: 12),
+        Row(children: [
+          const Expanded(
+            child: Text('Сэтгэгдэл байхгүй',
+                style: TextStyle(
+                    fontSize: 13, color: Color(0xFF94A3B8))),
+          ),
+          ElevatedButton(
+            onPressed: () {},
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFFF5A7D),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
+            ),
+            child: const Text('Сэтгэгдэл үлдээх',
+                style: TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _buildRelatedHeader() {
+    final lastName = _categoryName?.split('.').last ?? '';
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      margin: const EdgeInsets.only(top: 8),
+      child: Text(
+          '"${lastName.isNotEmpty ? lastName : 'Ижил ангилал'}" ангиллын бусад бараанууд',
+          style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF1E293B))),
+    );
+  }
+
+  Widget _buildFloaterBar() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      padding: EdgeInsets.fromLTRB(
+          16, 10, 16, MediaQuery.of(context).padding.bottom + 10),
+      child: Row(children: [
+        _qtySelector(compact: true),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 4,
+          child: SizedBox(
+            height: 44,
+            child: ElevatedButton(
+              onPressed: () {},
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF5A7D),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+              child: const Text('Сагсанд нэмэх',
+                  style: TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _imgPlaceholder() {
+    return Container(
+      color: const Color(0xFFF1F5F9),
+      child: Center(
+          child: Icon(Icons.image_outlined,
+              size: 48, color: Colors.grey[300])),
+    );
+  }
+
+  Widget _brandPlaceholder() {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child:
+          Icon(Icons.storefront_outlined, size: 18, color: Colors.grey[400]),
+    );
+  }
+}

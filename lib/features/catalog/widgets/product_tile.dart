@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 class UserProductBriefDescriptionTile extends StatefulWidget {
   final Map<String, dynamic>? productData;
-  const UserProductBriefDescriptionTile({super.key, this.productData});
+  final String? categoryName;
+  const UserProductBriefDescriptionTile({super.key, this.productData, this.categoryName});
 
   @override
   State<UserProductBriefDescriptionTile> createState() =>
@@ -43,6 +46,18 @@ class _UserProductBriefDescriptionTileState
     });
   }
 
+  void _copyProductPath() {
+    final text = '${widget.productData!['category_path_string'] ?? ''}/${widget.productData!['uuid'] ?? ''}';
+    Clipboard.setData(ClipboardData(text: text));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Хуулсан'),
+        duration: Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   String _formatPrice(double price) {
     if (price >= 1000000) return '${(price / 1000000).toStringAsFixed(1)}M₮';
     if (price >= 1000) return '${(price / 1000).toStringAsFixed(0)}K₮';
@@ -57,7 +72,12 @@ class _UserProductBriefDescriptionTileState
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () {},
+        onTap: () {
+          context.pushNamed(
+            'product_detail',
+            extra: {'productData': widget.productData},
+          );
+        },
         borderRadius: BorderRadius.circular(14),
         child: Container(
           decoration: BoxDecoration(
@@ -169,26 +189,54 @@ class _UserProductBriefDescriptionTileState
                   ],
                 ),
               ),
-              // ── Favourites row (full width — no copy button for users) ──
               SizedBox(
                 height: 38,
-                child: InkWell(
-                  onTap: () => setState(() => isFavourited = !isFavourited),
-                  child: Container(
-                    decoration: const BoxDecoration(
-                        border: Border(
-                            top: BorderSide(color: Color(0xFFE2E8F0)))),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      isFavourited
-                          ? Icons.favorite_rounded
-                          : Icons.favorite_border_rounded,
-                      size: 15,
-                      color: isFavourited
-                          ? const Color(0xFFEF4444)
-                          : const Color(0xFF64748B),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: _copyProductPath,
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              top: BorderSide(color: Color(0xFFE2E8F0)),
+                              right: BorderSide(color: Color(0xFFE2E8F0), width: 0.5),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.content_copy_rounded,
+                            size: 15,
+                            color: Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    // Favourites button
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => setState(() => isFavourited = !isFavourited),
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            border: Border(
+                              top: BorderSide(color: Color(0xFFE2E8F0)),
+                              left: BorderSide(color: Color(0xFFE2E8F0), width: 0.5),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            isFavourited
+                                ? Icons.favorite_rounded
+                                : Icons.favorite_border_rounded,
+                            size: 15,
+                            color: isFavourited
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               // ── Info ───────────────────────────────────
@@ -204,7 +252,17 @@ class _UserProductBriefDescriptionTileState
                         productName ?? 'Нэр байхгүй',
                         style: const TextStyle(
                             fontWeight: FontWeight.w700,
-                            fontSize: 12,
+                            fontSize: 10,
+                            color: Color(0xFF1E293B),
+                            height: 1.3),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        widget.categoryName ?? 'Ангилалгүй',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 8,
                             color: Color(0xFF1E293B),
                             height: 1.3),
                         maxLines: 2,
@@ -218,7 +276,7 @@ class _UserProductBriefDescriptionTileState
                             Text(_formatPrice(discountPrice!),
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 13,
+                                    fontSize: 12,
                                     color: Color(0xFFEF4444))),
                             const SizedBox(width: 5),
                             Text(_formatPrice(basePrice ?? 0),
@@ -231,7 +289,7 @@ class _UserProductBriefDescriptionTileState
                             Text(_formatPrice(basePrice ?? 0),
                                 style: const TextStyle(
                                     fontWeight: FontWeight.w800,
-                                    fontSize: 13,
+                                    fontSize: 12,
                                     color: Color(0xFF1E293B))),
                           ],
                         ],

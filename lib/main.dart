@@ -11,6 +11,8 @@ import 'features/notifications/notifications_page.dart';
 import 'features/admin/pages/admin_dashboard.dart';
 import 'features/admin/widgets/filtered_page.dart';
 import 'features/catalog/filtered_page.dart';
+import 'features/catalog/product_detail_page.dart';
+import 'features/cart/cart_page.dart';
 
 Future<void> main() async {
   await dotenv.load(fileName: ".env");
@@ -92,6 +94,21 @@ final GoRouter router = GoRouter(
           categoryId: categoryId,
           categoryName: categoryName,
           categoryPath: categoryPath,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/cart',
+      name: 'cart',
+      builder: (context, state) => const CartPage(),
+    ),
+    GoRoute(
+      path: '/product_detail',
+      name: 'product_detail',
+      builder: (context, state) {
+        final extra = state.extra as Map<String, dynamic>? ?? {};
+        return ProductDetailPage(
+          productData: extra['productData'] as Map<String, dynamic>? ?? {},
         );
       },
     ),

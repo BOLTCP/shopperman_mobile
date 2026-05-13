@@ -1,5 +1,4 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
@@ -7,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl_phone_number_input/intl_phone_number_input.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'widgets/address_dialog.dart';
 
 class PersonalInformation extends StatefulWidget {
   final String userUuid;
@@ -36,7 +36,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
         .select()
         .eq('uuid', widget.userUuid)
         .maybeSingle();
-
+      
       if (!mounted) return;
       
       setState(() {
@@ -423,8 +423,23 @@ class _PersonalInformationState extends State<PersonalInformation> {
                         ],
                         ElevatedButton.icon(
                           onPressed: () async {
-                            if (_isEditing) await _saveChanges();
-                            setState(() => _isEditing = !_isEditing);
+                            if (_isEditing) {
+                              await _saveChanges();
+                              setState(() => _isEditing = false);
+                            } else {
+                              final hasAddress =
+                                  (profile?['address'] as String? ?? '').isNotEmpty;
+                              if (!hasAddress) {
+                                await showAddressDialog(
+                                  context,
+                                  userUuid: widget.userUuid,
+                                  profile: profile,
+                                  onSaved: fetchData,
+                                );
+                              } else {
+                                setState(() => _isEditing = true);
+                              }
+                            }
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _isEditing ? const Color(0xFF22C55E) : const Color(0xFF2563EB),
