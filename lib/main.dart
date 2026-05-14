@@ -13,6 +13,7 @@ import 'features/admin/widgets/filtered_page.dart';
 import 'features/catalog/filtered_page.dart';
 import 'features/catalog/product_detail_page.dart';
 import 'features/cart/cart_page.dart';
+import 'features/checkout/checkout_page.dart';
 
 Future<void> main() async {
   await dotenv.load(fileName: ".env");
@@ -101,6 +102,11 @@ final GoRouter router = GoRouter(
       path: '/cart',
       name: 'cart',
       builder: (context, state) => const CartPage(),
+    ),
+    GoRoute(
+      path: '/checkout',
+      name: 'checkout',
+      builder: (context, state) => const CheckoutPage(),
     ),
     GoRoute(
       path: '/product_detail',

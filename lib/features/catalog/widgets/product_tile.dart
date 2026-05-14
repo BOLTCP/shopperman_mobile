@@ -36,7 +36,9 @@ class _UserProductBriefDescriptionTileState
     final brands = product['brands'] as Map<String, dynamic>?;
     setState(() {
       productName = product['name'] as String?;
-      imageUrl = product['thumbnail_url'] as String?;
+      final rawImages = product['images_url'];
+      imageUrl = (product['thumbnail_url'] as String?) ??
+          (rawImages is List && rawImages.isNotEmpty ? rawImages[0].toString() : null);
       basePrice = bp;
       discountPrice = dp;
       discountPercentage = dp != null && bp > 0

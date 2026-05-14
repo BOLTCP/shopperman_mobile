@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:shopperman_mobile/features/admin/widgets/product_tile.dart';
 import 'package:shopperman_mobile/features/admin/widgets/catalogue_tree.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/brands_strip.dart';
+import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
+import 'package:shopperman_mobile/services/payment_service.dart';
+import 'package:shopperman_mobile/services/product_service.dart';
+import 'package:shopperman_mobile/shared/widgets/payment_choice_dialog.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -15,12 +18,23 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
   String? _userUuid;
+  bool _showSearch = false;
+  bool _searchByTag = false;
+  final TextEditingController _searchCtrl = TextEditingController();
+  List<Map<String, dynamic>> _searchResults = [];
+  bool _searching = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final state = GoRouterState.of(context);
     _userUuid = state.extra as String?;
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   List<Widget> _pages() {
@@ -35,6 +49,22 @@ class _HomePageState extends State<HomePage> {
     setState(() => _selectedIndex = index);
   }
 
+  Future<void> _performSearch(String query) async {
+    if (query.trim().isEmpty) {
+      setState(() { _searchResults = []; _searching = false; });
+      return;
+    }
+    setState(() => _searching = true);
+    try {
+      final results = _searchByTag
+          ? await ProductService.searchProductsByTag(query.trim())
+          : await ProductService.searchProducts(query.trim());
+      if (mounted) setState(() { _searchResults = results; _searching = false; });
+    } catch (_) {
+      if (mounted) setState(() => _searching = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -44,39 +74,96 @@ class _HomePageState extends State<HomePage> {
         elevation: 0,
         automaticallyImplyLeading: false,
         titleSpacing: 0,
-        title: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(children: [
-                Container(
-                  width: 32, height: 32,
-                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-                  child: const Icon(Icons.shopping_bag_rounded, size: 18, color: Colors.white),
-                ),
-                const SizedBox(width: 8),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+        title: _showSearch
+            ? Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(children: [
+                  GestureDetector(
+                    onTap: () => setState(() { _showSearch = false; _searchResults = []; _searchCtrl.clear(); }),
+                    child: const Icon(Icons.arrow_back_ios_rounded, color: Colors.white, size: 18),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: TextField(
+                        controller: _searchCtrl,
+                        autofocus: true,
+                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        decoration: InputDecoration(
+                          hintText: _searchByTag ? 'Таг хайх...' : 'Бүтээгдэхүүн хайх...',
+                          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          isDense: true,
+                          suffixIcon: IconButton(
+                            icon: const Icon(Icons.search, color: Colors.white70, size: 18),
+                            onPressed: () => _performSearch(_searchCtrl.text),
+                          ),
+                        ),
+                        onSubmitted: _performSearch,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    onTap: () {
+                      setState(() => _searchByTag = !_searchByTag);
+                      if (_searchCtrl.text.isNotEmpty) _performSearch(_searchCtrl.text);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: _searchByTag ? const Color(0xFFF59E0B) : const Color(0xFF2563EB),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        _searchByTag ? 'Таг' : 'Нэр',
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ]),
+              )
+            : Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('shopperman', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 0.3)),
-                    Text('бараа нэмнэ.', style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 10)),
+                    Row(children: [
+                      Container(
+                        width: 32, height: 32,
+                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+                        child: const Icon(Icons.shopping_bag_rounded, size: 18, color: Colors.white),
+                      ),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('shopperman', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800, letterSpacing: 0.3)),
+                          Text('бараа нэмнэ.', style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 10)),
+                        ],
+                      ),
+                    ]),
+                    Row(children: [
+                      _iconBtn(Icons.search_rounded, () => setState(() => _showSearch = true)),
+                      const SizedBox(width: 6),
+                      _iconBtn(Icons.notifications_outlined, () => context.push('/notifications')),
+                      const SizedBox(width: 6),
+                      _iconBtn(Icons.shopping_cart_outlined, () => context.push('/cart')),
+                    ]),
                   ],
                 ),
-              ]),
-              Row(children: [
-                _iconBtn(Icons.search_rounded, () {}),
-                const SizedBox(width: 6),
-                _iconBtn(Icons.notifications_outlined, () => context.push('/notifications')),
-                const SizedBox(width: 6),
-                _iconBtn(Icons.shopping_cart_outlined, () => context.push('/cart')),
-              ]),
-            ],
-          ),
-        ),
+              ),
       ),
-      body: _pages()[_selectedIndex],
+      body: _showSearch && (_searchResults.isNotEmpty || _searching || _searchCtrl.text.isNotEmpty)
+          ? _buildSearchResults()
+          : _pages()[_selectedIndex],
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: Colors.white,
@@ -104,6 +191,32 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  Widget _buildSearchResults() {
+    if (_searching) {
+      return const Center(child: CircularProgressIndicator(color: Color(0xFF2563EB), strokeWidth: 2.5));
+    }
+    if (_searchResults.isEmpty) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.search_off_rounded, size: 48, color: Colors.grey[300]),
+          const SizedBox(height: 12),
+          Text('Илэрц олдсонгүй', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey[400])),
+        ]),
+      );
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.all(16),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        childAspectRatio: 0.60,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: _searchResults.length,
+      itemBuilder: (_, i) => UserProductBriefDescriptionTile(productData: _searchResults[i]),
+    );
+  }
+
   Widget _iconBtn(IconData icon, VoidCallback onTap) => GestureDetector(
     onTap: onTap,
     child: Container(
@@ -114,8 +227,123 @@ class _HomePageState extends State<HomePage> {
   );
 }
 
-class _DashboardPage extends StatelessWidget {
+class _DashboardPage extends StatefulWidget {
   const _DashboardPage();
+
+  @override
+  State<_DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<_DashboardPage> {
+  List<Map<String, dynamic>> _products = [];
+  bool _isLoading = true;
+  bool _onSaleOnly = false;
+  Set<String> _selectedCategories = {};
+
+  static const List<Map<String, String>> _availableCategories = [
+    {'path': 'electronics.smartphone', 'name': 'Ухаалаг утас'},
+    {'path': 'electronics.computer.gaming_laptop', 'name': 'Зөөврийн компьютер'},
+    {'path': 'fashion.mens', 'name': 'Эрэгтэй хувцас'},
+    {'path': 'fashion.womens.outerwear', 'name': 'Эмэгтэй гадуур хувцас'},
+    {'path': 'beauty.skincare', 'name': 'Арьс засах'},
+    {'path': 'beauty.perfume', 'name': 'Үнэртэй ус'},
+    {'path': 'home.furniture', 'name': 'Тавилга'},
+    {'path': 'home.kitchen', 'name': 'Гал тогооны хэрэгсэл'},
+    {'path': 'health.supplements', 'name': 'Нэмэлт тэжээл'},
+    {'path': 'health.fitness', 'name': 'Тамирын хэрэгсэл'},
+    {'path': 'vehicles.bicycle', 'name': 'Дугуй'},
+    {'path': 'vehicles.ev', 'name': 'Цахилгаан машин'},
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchProducts();
+  }
+
+  Future<void> _fetchProducts() async {
+    setState(() => _isLoading = true);
+    try {
+      final results = await ProductService.getHomeProducts(
+        categoryFilters: _selectedCategories.isNotEmpty ? _selectedCategories.toList() : null,
+        onSaleOnly: _onSaleOnly,
+      );
+      if (mounted) setState(() { _products = results; _isLoading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _toggleSale() {
+    setState(() => _onSaleOnly = !_onSaleOnly);
+    _fetchProducts();
+  }
+
+  void _showFilterDialog() {
+    final tempSelected = Set<String>.from(_selectedCategories);
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          title: Row(children: [
+            Container(width: 32, height: 32, decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.filter_list_rounded, size: 16, color: Color(0xFF2563EB))),
+            const SizedBox(width: 10),
+            const Text('Ангилалаар шүүх', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          ]),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _availableCategories.map((cat) {
+                  final path = cat['path']!;
+                  final isSelected = tempSelected.contains(path);
+                  return GestureDetector(
+                    onTap: () => setSt(() {
+                      if (isSelected) { tempSelected.remove(path); }
+                      else { tempSelected.add(path); }
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFE2E8F0)),
+                      ),
+                      child: Text(cat['name']!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isSelected ? Colors.white : const Color(0xFF475569))),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          actions: [
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF64748B), side: const BorderSide(color: Color(0xFFE2E8F0)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              onPressed: () {
+                setSt(() => tempSelected.clear());
+              },
+              child: const Text('Цэвэрлэх'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              onPressed: () {
+                Navigator.pop(ctx);
+                setState(() => _selectedCategories = tempSelected);
+                _fetchProducts();
+              },
+              child: const Text('Шүүх'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -128,18 +356,21 @@ class _DashboardPage extends StatelessWidget {
             child: Row(children: [
               Expanded(
                 child: GestureDetector(
-                  onTap: () => _showFilterDialog(context),
+                  onTap: _showFilterDialog,
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF2563EB),
+                      color: _selectedCategories.isNotEmpty ? const Color(0xFF1D4ED8) : const Color(0xFF2563EB),
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [BoxShadow(color: const Color(0xFF2563EB).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))],
                     ),
-                    child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(Icons.filter_list_rounded, color: Colors.white, size: 18),
-                      SizedBox(width: 6),
-                      Text('Шүүлт', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      const Icon(Icons.filter_list_rounded, color: Colors.white, size: 18),
+                      const SizedBox(width: 6),
+                      Text(
+                        _selectedCategories.isNotEmpty ? 'Шүүлт (${_selectedCategories.length})' : 'Шүүлт',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                      ),
                     ]),
                   ),
                 ),
@@ -147,66 +378,79 @@ class _DashboardPage extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: GestureDetector(
-                  onTap: () {},
+                  onTap: _toggleSale,
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B),
+                      color: _onSaleOnly ? const Color(0xFFD97706) : const Color(0xFFF59E0B),
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [BoxShadow(color: const Color(0xFFF59E0B).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))],
                     ),
-                    child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(Icons.local_offer_rounded, color: Colors.white, size: 18),
-                      SizedBox(width: 6),
-                      Text('Хямдрал', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
+                    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(_onSaleOnly ? Icons.local_offer : Icons.local_offer_rounded, color: Colors.white, size: 18),
+                      const SizedBox(width: 6),
+                      Text(_onSaleOnly ? 'Хямдрал ✓' : 'Хямдрал', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
                     ]),
                   ),
                 ),
               ),
             ]),
           ),
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                childAspectRatio: 0.72,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
+          if (_selectedCategories.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: SizedBox(
+                height: 30,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: _selectedCategories.map((path) {
+                    final name = _availableCategories.firstWhere((c) => c['path'] == path, orElse: () => {'name': path})['name']!;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Chip(
+                        label: Text(name, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                        deleteIcon: const Icon(Icons.close, size: 14),
+                        onDeleted: () {
+                          setState(() => _selectedCategories.remove(path));
+                          _fetchProducts();
+                        },
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        backgroundColor: const Color(0xFFDBEAFE),
+                        side: BorderSide.none,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                      ),
+                    );
+                  }).toList(),
+                ),
               ),
-              itemCount: 6,
-              itemBuilder: (_, index) => const ProductBriefDescriptionTile(),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showFilterDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-        contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-        actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-        title: Row(children: [
-          Container(width: 32, height: 32, decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.filter_list_rounded, size: 16, color: Color(0xFF2563EB))),
-          const SizedBox(width: 10),
-          const Text('Шүүлт', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-        ]),
-        content: const Text('Шүүлтийн сонголтууд энд байх болно', style: TextStyle(fontSize: 13, color: Color(0xFF64748B))),
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF64748B), side: const BorderSide(color: Color(0xFFE2E8F0)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Болих'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Хадгалах'),
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator(color: Color(0xFF2563EB), strokeWidth: 2.5))
+                : _products.isEmpty
+                    ? Center(
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                            width: 64, height: 64,
+                            decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(18)),
+                            child: const Icon(Icons.inventory_2_outlined, size: 30, color: Color(0xFF94A3B8)),
+                          ),
+                          const SizedBox(height: 14),
+                          const Text('Бүтээгдэхүүн олдсонгүй', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8))),
+                        ]),
+                      )
+                    : GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          childAspectRatio: 0.60,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                        ),
+                        itemCount: _products.length,
+                        itemBuilder: (_, index) => UserProductBriefDescriptionTile(productData: _products[index]),
+                      ),
           ),
         ],
       ),
@@ -338,6 +582,18 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _pfpUrl;
   bool _pfpLoading = true;
   Map<String, dynamic>? profile;
+  Map<String, dynamic>? _paymentMethod;
+  bool _paymentLoading = true;
+
+  String? get _bestAddress {
+    final addr = profile?['address'] as String? ?? '';
+    final manual = profile?['address_manual_input'] as String? ?? '';
+    final gps = profile?['gps_location'] as String? ?? '';
+    if (addr.isNotEmpty) return addr;
+    if (manual.isNotEmpty) return manual;
+    if (gps.isNotEmpty) return 'GPS: $gps';
+    return null;
+  }
   Future<void> _handleLogout() async {
     showDialog(
       context: context,
@@ -383,7 +639,6 @@ class _ProfilePageState extends State<ProfilePage> {
         .eq('uuid', widget.userUuid!)
         .maybeSingle();
 
-      print(data);
       setState(() {
         profile = data;
       });
@@ -494,11 +749,56 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  Future<void> _fetchPaymentMethod() async {
+    setState(() => _paymentLoading = true);
+    try {
+      final data = await PaymentService.getPaymentMethod();
+      if (mounted) setState(() { _paymentMethod = data; _paymentLoading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _paymentLoading = false);
+    }
+  }
+
+  Future<void> _removePaymentMethod() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+        contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+        title: Row(children: [
+          Container(width: 32, height: 32, decoration: BoxDecoration(color: const Color(0xFFFEF2F2), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFEF4444))),
+          const SizedBox(width: 10),
+          const Flexible(child: Text('Төлбөр арилгах', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
+        ]),
+        content: const Text('Та энэ төлбөрийн хэрэгслийг устгахдаа итгэлтэй байна уу?', style: TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+        actions: [
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF64748B), side: const BorderSide(color: Color(0xFFE2E8F0)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Болих'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Устгах'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await PaymentService.deletePaymentMethod();
+      await _fetchPaymentMethod();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     fetchData();
     _fetchPfp();
+    _fetchPaymentMethod();
   }
 
   @override
@@ -551,11 +851,31 @@ class _ProfilePageState extends State<ProfilePage> {
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
                   child: const Text('Хэрэглэгч', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
                 ),
+                if (_bestAddress != null) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.location_on_rounded, size: 13, color: Colors.white.withValues(alpha: 0.7)),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          _bestAddress!,
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ]),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
               child: Column(children: [
+                _buildPaymentSection(),
+                const SizedBox(height: 16),
                 _profileCard([
                   _profileTile(Icons.person_outline_rounded, 'Хувийн мэдээлэл', const Color(0xFF2563EB), isLast: false, onTap: () {
                     context.push('/profile', extra: widget.userUuid).then((_) => _fetchPfp());
@@ -575,6 +895,188 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // ── Payment section ──────────────────────────────────────────────────────
+  Widget _buildPaymentSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(left: 2, bottom: 10),
+          child: Text('Төлбөрийн хэрэгсэл', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF64748B), letterSpacing: 0.3)),
+        ),
+        _paymentLoading
+            ? Container(
+                height: 90,
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))]),
+                child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB))),
+              )
+            : _paymentMethod == null
+                ? _buildPaymentNullState()
+                : _buildPaymentFilledState(_paymentMethod!),
+      ],
+    );
+  }
+
+  Widget _buildPaymentNullState() {
+    return GestureDetector(
+      onTap: () => showPaymentSetupDialog(context, onComplete: _fetchPaymentMethod),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
+          boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
+        ),
+        child: Column(children: [
+          Container(
+            width: 52, height: 52,
+            decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(14)),
+            child: const Icon(Icons.payments_outlined, size: 26, color: Color(0xFF94A3B8)),
+          ),
+          const SizedBox(height: 12),
+          const Text('Төлбөрийн хэрэгсэл холбогдоогүй', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
+          const SizedBox(height: 6),
+          const Text('Банкны карт эсвэл хэтэвч сонгоно уу', style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+              child: _paymentOptionPill(
+                icon: Icons.credit_card_rounded,
+                label: 'Банк / Карт',
+                color: const Color(0xFF2563EB),
+                bgColor: const Color(0xFFEFF6FF),
+                onTap: () => showPaymentSetupDialog(context, onComplete: _fetchPaymentMethod),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _paymentOptionPill(
+                icon: Icons.account_balance_wallet_rounded,
+                label: 'Хэтэвч',
+                color: const Color(0xFF059669),
+                bgColor: const Color(0xFFECFDF5),
+                onTap: () => showPaymentSetupDialog(context, onComplete: _fetchPaymentMethod),
+              ),
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _paymentOptionPill({required IconData icon, required String label, required Color color, required Color bgColor, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 6),
+          Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+        ]),
+      ),
+    );
+  }
+
+  Widget _buildPaymentFilledState(Map<String, dynamic> method) {
+    final isBankCard = method['type'] == 'bank_card';
+    return isBankCard ? _buildBankCardWidget(method) : _buildWalletWidget(method);
+  }
+
+  Widget _buildBankCardWidget(Map<String, dynamic> m) {
+    final name = m['cardholder_name'] as String? ?? '—';
+    final masked = m['card_masked'] as String? ?? '**** **** **** ????';
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color.fromARGB(255, 47, 54, 66), Color(0xFF2563EB)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [BoxShadow(color: const Color(0xFF2563EB).withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.credit_card_rounded, color: Colors.white, size: 20),
+          const SizedBox(width: 8),
+          const Text('Банкны карт', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          _pillBtn('Засах', const Color(0xFF3B82F6), () => showPaymentSetupDialog(context, onComplete: _fetchPaymentMethod)),
+          const SizedBox(width: 6),
+          _pillBtn('Устгах', const Color(0xFFEF4444), _removePaymentMethod),
+        ]),
+        const SizedBox(height: 18),
+        Text(
+          masked,
+          style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 3),
+        ),
+        const SizedBox(height: 12),
+        Text(name, style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 13, fontWeight: FontWeight.w500, letterSpacing: 1)),
+      ]),
+    );
+  }
+
+  Widget _buildWalletWidget(Map<String, dynamic> m) {
+    final rawId = (m['wallet_id'] as String? ?? '').replaceAll('-', '');
+    final walletId = rawId.length >= 8 ? rawId.substring(0, 8).toUpperCase() : rawId.toUpperCase();
+    final balRaw = m['wallet_balance'];
+    final balance = balRaw == null ? 0.0 : (balRaw is num ? balRaw.toDouble() : double.tryParse(balRaw.toString()) ?? 0.0);
+    final fmtBalance = '${balance.toStringAsFixed(0)}₮';
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF064E3B), Color(0xFF059669)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [BoxShadow(color: const Color(0xFF059669).withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 20),
+          const SizedBox(width: 8),
+          const Text('Хэтэвч', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+          const Spacer(),
+          _pillBtn('Нэмэх', const Color(0xFF34D399), () => showTopUpDialog(context, onComplete: _fetchPaymentMethod)),
+          const SizedBox(width: 6),
+          _pillBtn('Устгах', const Color(0xFFEF4444), _removePaymentMethod),
+        ]),
+        const SizedBox(height: 18),
+        Text(
+          fmtBalance,
+          style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 4),
+        Text('ID: $walletId', style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11, letterSpacing: 1.5)),
+      ]),
+    );
+  }
+
+  Widget _pillBtn(String label, Color color, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.22),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
+        ),
+        child: Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
       ),
     );
   }

@@ -36,6 +36,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
         .select()
         .eq('uuid', widget.userUuid)
         .maybeSingle();
+      print(data);
       
       if (!mounted) return;
       
@@ -88,7 +89,6 @@ class _PersonalInformationState extends State<PersonalInformation> {
         .update({
           'surname': _surNameController.text,
           'phone_number': _phoneController.text,
-          'address': _addressController.text,
         })
         .eq('uuid', profile?['uuid'])
         .select();
@@ -102,7 +102,6 @@ class _PersonalInformationState extends State<PersonalInformation> {
           ...profile!,
           'surname': _surNameController.text,
           'phone_number': _phoneController.text,
-          'address': _addressController.text,
         };
       });
 
@@ -428,7 +427,9 @@ class _PersonalInformationState extends State<PersonalInformation> {
                               setState(() => _isEditing = false);
                             } else {
                               final hasAddress =
-                                  (profile?['address'] as String? ?? '').isNotEmpty;
+                                  (profile?['address'] as String? ?? '').isNotEmpty ||
+                                  (profile?['address_manual_input'] as String? ?? '').isNotEmpty ||
+                                  (profile?['gps_location'] as String? ?? '').isNotEmpty;
                               if (!hasAddress) {
                                 await showAddressDialog(
                                   context,
@@ -492,15 +493,16 @@ class _PersonalInformationState extends State<PersonalInformation> {
                               )
                             : _infoTile(Icons.phone_rounded, 'Утас', profile?['phone_number'] ?? 'Оруулаагүй', isLast: false),
                         _isEditing
-                            ? Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: TextField(
-                                  controller: _addressController,
-                                  decoration: _profileInputDec('Хүргэлтийн хаяг', Icons.location_on_rounded),
+                            ? GestureDetector(
+                                onTap: () => showAddressDialog(
+                                  context,
+                                  userUuid: widget.userUuid,
+                                  profile: profile,
+                                  onSaved: fetchData,
                                 ),
+                                child: _buildAddressTile(isLast: false),
                               )
-                            : _infoTile(Icons.location_on_rounded, 'Хүргэлтийн хаяг',
-                                profile?['address'] ?? 'Оруулаагүй', isLast: false),
+                            : _buildAddressTile(isLast: false),
                         _infoTile(Icons.calendar_today_rounded, 'Бүртгүүлсэн огноо',
                             profile?['created_at'] ?? '', isLast: true),
                       ],
@@ -560,6 +562,65 @@ class _PersonalInformationState extends State<PersonalInformation> {
         enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF2563EB), width: 1.5)),
       );
+
+  Widget _buildAddressTile({required bool isLast}) {
+    final dropdownAddr = profile?['address'] as String? ?? '';
+    final manualAddr = profile?['address_manual_input'] as String? ?? '';
+    final gpsAddr = profile?['gps_location'] as String? ?? '';
+
+    // Pick the best non-empty address to show as primary
+    final primaryLabel = dropdownAddr.isNotEmpty
+        ? dropdownAddr
+        : manualAddr.isNotEmpty
+            ? manualAddr
+            : gpsAddr.isNotEmpty
+                ? 'GPS: $gpsAddr'
+                : 'Оруулаагүй';
+
+    // Build secondary lines for extra info the user also provided
+    final extras = <String>[];
+    if (dropdownAddr.isNotEmpty && manualAddr.isNotEmpty) {
+      extras.add(manualAddr);
+    }
+    if (gpsAddr.isNotEmpty && primaryLabel != 'GPS: $gpsAddr') {
+      extras.add('GPS: $gpsAddr');
+    }
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 34, height: 34,
+                decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(9)),
+                child: const Icon(Icons.location_on_rounded, size: 17, color: Color(0xFF2563EB)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Хүргэлтийн хаяг', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500)),
+                    const SizedBox(height: 2),
+                    Text(primaryLabel, style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B), fontWeight: FontWeight.w600)),
+                    for (final extra in extras) ...[
+                      const SizedBox(height: 2),
+                      Text(extra, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                    ],
+                  ],
+                ),
+              ),
+              if (_isEditing)
+                const Icon(Icons.edit_rounded, size: 14, color: Color(0xFF94A3B8)),
+            ],
+          ),
+        ),
+        if (!isLast) const Divider(height: 1, indent: 62, color: Color(0xFFF1F5F9)),
+      ],
+    );
+  }
 
   Widget _infoTile(IconData icon, String title, String value, {required bool isLast}) {
     return Column(

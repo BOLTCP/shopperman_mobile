@@ -37,7 +37,9 @@ class _ProductBriefDescriptionTileState extends State<ProductBriefDescriptionTil
     setState(() {
       productUuid = product['uuid'] as String?;
       productName = product['name'] as String?;
-      imageUrl = product['thumbnail_url'] as String?;
+      final rawImages = product['images_url'];
+      imageUrl = (product['thumbnail_url'] as String?) ??
+          (rawImages is List && rawImages.isNotEmpty ? rawImages[0].toString() : null);
       categoryPathString = product['category_path_string'] as String?;
       basePrice = bp;
       discountPrice = dp;

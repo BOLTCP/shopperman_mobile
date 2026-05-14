@@ -23,22 +23,13 @@ class UserFilteredPageNavigation extends StatefulWidget {
 
 class _UserFilteredPageNavigationState
     extends State<UserFilteredPageNavigation> {
-  final PageController _pageController = PageController(viewportFraction: 1.0);
-  final List<Widget> _productPages = [];
   final List<Map<String, dynamic>> _allProducts = [];
-  int _currentPage = 0;
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _loadProducts();
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
   }
 
   Future<void> _loadProducts() async {
@@ -51,7 +42,6 @@ class _UserFilteredPageNavigationState
           _allProducts
             ..clear()
             ..addAll(products);
-          _populateProductPages();
           _isLoading = false;
         });
       }
@@ -64,29 +54,6 @@ class _UserFilteredPageNavigationState
                   Text('Бүтээгдэхүүнийг ачааллахад алдаа гарлаа: $e')),
         );
       }
-    }
-  }
-
-  void _populateProductPages() {
-    _productPages.clear();
-    const productsPerPage = 6;
-    for (int page = 0;
-        page < (_allProducts.length / productsPerPage).ceil();
-        page++) {
-      final start = page * productsPerPage;
-      final end = (start + productsPerPage).clamp(0, _allProducts.length);
-      final pageProducts = _allProducts.sublist(start, end);
-      _productPages.add(GridView.count(
-        crossAxisCount: 2,
-        childAspectRatio: 0.60,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        padding: const EdgeInsets.fromLTRB(16, 8, 28, 16),
-        physics: const NeverScrollableScrollPhysics(),
-        children: pageProducts
-            .map((p) => UserProductBriefDescriptionTile(productData: p, categoryName: widget.categoryName))
-            .toList(),
-      ));
     }
   }
 
@@ -147,7 +114,7 @@ class _UserFilteredPageNavigationState
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Brand strip ─────────────────────────────────
+          // ── Brand strip ──────────────────────────────────
           Container(
             color: Colors.white,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
@@ -178,48 +145,22 @@ class _UserFilteredPageNavigationState
                 ? const Center(
                     child: CircularProgressIndicator(
                         color: Color(0xFF2563EB), strokeWidth: 2.5))
-                : _productPages.isEmpty
+                : _allProducts.isEmpty
                     ? _buildEmptyState()
-                    : Stack(children: [
-                        PageView.builder(
-                          controller: _pageController,
-                          scrollDirection: Axis.vertical,
-                          onPageChanged: (i) =>
-                              setState(() => _currentPage = i),
-                          itemCount: _productPages.length,
-                          itemBuilder: (_, i) => _productPages[i],
+                    : GridView.builder(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          childAspectRatio: 0.60,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
                         ),
-                        if (_productPages.length > 1)
-                          Positioned(
-                            right: 8,
-                            top: 0,
-                            bottom: 0,
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: List.generate(
-                                  _productPages.length,
-                                  (i) => AnimatedContainer(
-                                    duration:
-                                        const Duration(milliseconds: 280),
-                                    curve: Curves.easeInOut,
-                                    margin: const EdgeInsets.symmetric(
-                                        vertical: 3),
-                                    width: 5,
-                                    height: _currentPage == i ? 22 : 5,
-                                    decoration: BoxDecoration(
-                                      color: _currentPage == i
-                                          ? const Color(0xFF2563EB)
-                                          : const Color(0xFFCBD5E1),
-                                      borderRadius:
-                                          BorderRadius.circular(4),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ]),
+                        itemCount: _allProducts.length,
+                        itemBuilder: (_, i) => UserProductBriefDescriptionTile(
+                          productData: _allProducts[i],
+                          categoryName: widget.categoryName,
+                        ),
+                      ),
           ),
         ],
       ),

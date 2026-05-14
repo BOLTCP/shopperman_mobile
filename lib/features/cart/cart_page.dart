@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shopperman_mobile/services/cart_service.dart';
+import 'package:shopperman_mobile/services/payment_service.dart';
 import 'package:shopperman_mobile/shared/widgets/dynamic_nav_app_bar.dart';
+import 'package:shopperman_mobile/shared/widgets/payment_choice_dialog.dart';
 
 // ── Data model ───────────────────────────────────────────────────────────────
 class _CartItem {
@@ -144,6 +146,30 @@ class _CartPageState extends State<CartPage> {
 
   double get _grandTotal =>
       _items.fold(0.0, (s, item) => s + item.lineTotal);
+
+  // ── Payment gate ──────────────────────────────────────────────────────────
+  Future<void> _checkAndContinue() async {
+    final hasPayment = await PaymentService.hasPaymentMethod();
+    if (!mounted) return;
+    if (!hasPayment) {
+      showPaymentSetupDialog(
+        context,
+        onComplete: () {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Төлбөрийн хэрэгсэл амжилттай нэмэгдлээ'),
+                backgroundColor: Color(0xFF059669),
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+        },
+      );
+      return;
+    }
+    context.push('/checkout');
+  }
 
   // ── Quantity controls (optimistic) ───────────────────────────────────────
   Future<void> _increment(int idx) async {
@@ -678,7 +704,7 @@ class _CartPageState extends State<CartPage> {
             child: SizedBox(
               height: 50,
               child: ElevatedButton(
-                onPressed: () {},
+                onPressed: _checkAndContinue,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF06B6D4),
                   foregroundColor: Colors.white,

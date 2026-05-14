@@ -176,4 +176,86 @@ class ProductService {
       return [];
     }
   }
+
+  static Future<List<Map<String, dynamic>>> searchProductsByTag(String tag) async {
+    try {
+      if (tag.isEmpty) {
+        return [];
+      }
+
+      final response = await Supabase.instance.client
+          .from('products')
+          .select('''
+            uuid,
+            name,
+            slug,
+            brand_uuid,
+            category_path,
+            base_price,
+            discount_price,
+            currency_text,
+            stock_quantity,
+            sku,
+            specs,
+            thumbnail_url,
+            images_url,
+            tags,
+            created_at,
+            updated_at,
+            brands(uuid, brand_name, logo_url),
+            category_path_string
+          ''')
+          .contains('tags', [tag])
+          .order('created_at', ascending: false);
+
+      return response;
+    } catch (e) {
+      print('Error searching products by tag: $e');
+      return [];
+    }
+  }
+
+  static Future<List<Map<String, dynamic>>> getHomeProducts({
+    List<String>? categoryFilters,
+    bool onSaleOnly = false,
+  }) async {
+    try {
+      var query = Supabase.instance.client
+          .from('products')
+          .select('''
+            uuid,
+            name,
+            slug,
+            brand_uuid,
+            category_path,
+            base_price,
+            discount_price,
+            currency_text,
+            stock_quantity,
+            sku,
+            specs,
+            thumbnail_url,
+            images_url,
+            tags,
+            created_at,
+            updated_at,
+            brands(uuid, brand_name, logo_url),
+            category_path_string
+          ''');
+
+      if (categoryFilters != null && categoryFilters.isNotEmpty) {
+        query = query.inFilter('category_path_string', categoryFilters);
+      }
+
+      if (onSaleOnly) {
+        query = query.not('discount_price', 'is', null);
+      }
+
+      final response = await query.order('created_at', ascending: false).limit(20);
+      return response;
+    } catch (e) {
+      print('Error fetching home products: $e');
+      return [];
+    }
+  }
 }

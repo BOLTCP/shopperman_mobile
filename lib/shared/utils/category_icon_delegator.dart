@@ -15,7 +15,6 @@ class CategoryIconMeta {
 CategoryIconMeta getCategoryIcon(String nameOrSlug) {
   final key = nameOrSlug.toLowerCase();
 
-  print(key);
   if (key.contains('laptop') || key.contains('notebook')) {
     return const CategoryIconMeta(
       icon: Icons.laptop_mac_rounded,
@@ -121,6 +120,20 @@ CategoryIconMeta getCategoryIcon(String nameOrSlug) {
       icon: Icons.sports_esports_rounded,
       backgroundColor: Color(0xFFEDE9FE),
       iconColor: Color(0xFF6D28D9),
+    );
+  }
+  if (key.contains('mens')) {
+    return const CategoryIconMeta(
+      icon: Icons.male_rounded,
+      backgroundColor: Color(0xFFF0FDF4),
+      iconColor: Color(0xFF16A34A),
+    );
+  }
+  if (key.contains('womans')) {
+    return const CategoryIconMeta(
+      icon: Icons.female_rounded,
+      backgroundColor: Color.fromARGB(255, 62, 62, 62),
+      iconColor: Color(0xFF16A34A),
     );
   }
 
