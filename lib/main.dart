@@ -14,6 +14,10 @@ import 'features/catalog/filtered_page.dart';
 import 'features/catalog/product_detail_page.dart';
 import 'features/cart/cart_page.dart';
 import 'features/checkout/checkout_page.dart';
+import 'features/splash/splash_page.dart';
+import 'features/orders/order_history_page.dart';
+import 'features/orders/order_detail_page.dart';
+import 'features/wishlist/wishlist_page.dart';
 
 Future<void> main() async {
   await dotenv.load(fileName: ".env");
@@ -25,8 +29,35 @@ Future<void> main() async {
 }
 
 final GoRouter router = GoRouter(
-  initialLocation: '/login',
+  initialLocation: '/',
+  redirect: (context, state) {
+    final session = Supabase.instance.client.auth.currentSession;
+    final isLoggedIn = session != null;
+    final loc = state.matchedLocation;
+    final isAuthRoute = loc == '/login' || loc == '/signup';
+    final isSplash = loc == '/';
+
+    // Public routes — accessible without login
+    const publicRoutes = {
+      '/home',
+      '/product_detail',
+      '/user_filtered_page_navigation',
+      '/filtered_page_navigation',
+    };
+
+    if (isSplash) return null;
+    if (isLoggedIn && isAuthRoute) return '/home';
+    if (!isLoggedIn && !isAuthRoute && !publicRoutes.contains(loc)) {
+      return '/login';
+    }
+    return null;
+  },
   routes: [
+    GoRoute(
+      path: '/',
+      name: 'splash',
+      builder: (context, state) => const SplashPage(),
+    ),
     GoRoute(
       path: '/login',
       name: 'login',
@@ -45,7 +76,9 @@ final GoRouter router = GoRouter(
     GoRoute(
       path: '/profile',
       name: 'profile',
-      builder: (context, state) => PersonalInformation(userUuid: state.extra as String),
+      builder: (context, state) => PersonalInformation(
+        userUuid: (state.extra as String?) ?? Supabase.instance.client.auth.currentUser?.id ?? '',
+      ),
     ),
     GoRoute(
       path: '/notifications',
@@ -129,6 +162,23 @@ final GoRouter router = GoRouter(
           categoryPath: extra['categoryPath'] as String?,
         );
       },
+    ),
+    GoRoute(
+      path: '/order_history',
+      name: 'order_history',
+      builder: (context, state) => const OrderHistoryPage(),
+    ),
+    GoRoute(
+      path: '/order_detail',
+      name: 'order_detail',
+      builder: (context, state) => OrderDetailPage(
+        orderUuid: state.extra as String,
+      ),
+    ),
+    GoRoute(
+      path: '/wishlist',
+      name: 'wishlist',
+      builder: (context, state) => const WishlistPage(),
     ),
   ],
 );

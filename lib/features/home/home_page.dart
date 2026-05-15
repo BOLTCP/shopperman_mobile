@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shopperman_mobile/features/admin/widgets/catalogue_tree.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/brands_strip.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
 import 'package:shopperman_mobile/services/payment_service.dart';
 import 'package:shopperman_mobile/services/product_service.dart';
+import 'package:shopperman_mobile/services/wishlist_service.dart';
 import 'package:shopperman_mobile/shared/widgets/payment_choice_dialog.dart';
 
 class HomePage extends StatefulWidget {
@@ -32,6 +34,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void initState() {
+    super.initState();
+  }
+
+  @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
@@ -46,6 +53,11 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _onItemTapped(int index) {
+    // Require login for profile tab
+    if (index == 2 && Supabase.instance.client.auth.currentSession == null) {
+      context.push('/login');
+      return;
+    }
     setState(() => _selectedIndex = index);
   }
 
@@ -239,6 +251,7 @@ class _DashboardPageState extends State<_DashboardPage> {
   bool _isLoading = true;
   bool _onSaleOnly = false;
   Set<String> _selectedCategories = {};
+  List<String> _items = [];
 
   static const List<Map<String, String>> _availableCategories = [
     {'path': 'electronics.smartphone', 'name': 'Ухаалаг утас'},
@@ -259,6 +272,7 @@ class _DashboardPageState extends State<_DashboardPage> {
   void initState() {
     super.initState();
     _fetchProducts();
+    _fetchFavourites();
   }
 
   Future<void> _fetchProducts() async {
@@ -271,6 +285,24 @@ class _DashboardPageState extends State<_DashboardPage> {
       if (mounted) setState(() { _products = results; _isLoading = false; });
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _fetchFavourites() async {
+    try {
+      final data = await WishlistService.getWishlist();
+      
+      _items = data.map((item) => item['product_uuid'] as String).toList();
+   
+      final prefs = await SharedPreferences.getInstance();
+      if (_items.isNotEmpty) {
+        await prefs.setStringList('productUuid', _items);
+      } else {
+        await prefs.remove('productUuid');
+      }
+
+    } catch (_) {
+      // favourites fetch failed silently
     }
   }
 
@@ -643,7 +675,7 @@ class _ProfilePageState extends State<ProfilePage> {
         profile = data;
       });
     } catch (e) {
-      debugPrint(e.toString());
+      // profile fetch failed
     }
   }
 
@@ -665,8 +697,6 @@ class _ProfilePageState extends State<ProfilePage> {
           return '';
         });
 
-      debugPrint(response.toString());
-
       setState(() {
         _pfpLoading = false;
       });
@@ -676,7 +706,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _pfpUrl = response;
       });
     } catch (e) {
-      debugPrint('Error fetching PFP: $e');
+      // PFP fetch failed
     }
   }
   
@@ -727,9 +757,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
             await Supabase.instance.client.auth.signOut();
             
-            debugPrint("Account deletion requested.");
           } catch (e) {
-            debugPrint("Error requesting deletion: $e");
           }
         }
 
@@ -881,9 +909,14 @@ class _ProfilePageState extends State<ProfilePage> {
                     context.push('/profile', extra: widget.userUuid).then((_) => _fetchPfp());
                   }),
                   _profileTile(Icons.settings_outlined, 'Тохиргоо', const Color(0xFF7C3AED), isLast: false, onTap: () {
-                    context.push('/profile');
+                    context.push('/profile', extra: widget.userUuid);
                   }),
-                  _profileTile(Icons.history_rounded, 'Захиалгын түүх', const Color(0xFF22C55E), isLast: true, onTap: () {}),
+                  _profileTile(Icons.history_rounded, 'Захиалгын түүх', const Color(0xFF22C55E), isLast: false, onTap: () {
+                    context.push('/order_history');
+                  }),
+                  _profileTile(Icons.favorite_border_rounded, 'Хүслийн жагсаалт', const Color(0xFFFF5A7D), isLast: true, onTap: () {
+                    context.push('/wishlist');
+                  }),
                 ]),
                 const SizedBox(height: 16),
                 _profileCard([

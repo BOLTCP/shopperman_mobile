@@ -5,6 +5,7 @@ import 'package:shopperman_mobile/services/cart_service.dart';
 import 'package:shopperman_mobile/services/payment_service.dart';
 import 'package:shopperman_mobile/shared/widgets/dynamic_nav_app_bar.dart';
 import 'package:shopperman_mobile/shared/widgets/payment_choice_dialog.dart';
+import 'package:shopperman_mobile/shared/widgets/payment_flow_dialog.dart';
 
 // ── Data model ───────────────────────────────────────────────────────────────
 class _CartItem {
@@ -147,8 +148,71 @@ class _CartPageState extends State<CartPage> {
   double get _grandTotal =>
       _items.fold(0.0, (s, item) => s + item.lineTotal);
 
+  // ── Stock re-validation ─────────────────────────────────────────────────
+  /// Re-fetches current stock from DB and adjusts cart quantities.
+  /// Returns true if cart is valid (all items in stock), false otherwise.
+  Future<bool> _revalidateStock() async {
+    final uuids = _items.map((e) => e.productUuid).toList();
+    if (uuids.isEmpty) return false;
+
+    final rows = await Supabase.instance.client
+        .from('products')
+        .select('uuid, stock_quantity')
+        .inFilter('uuid', uuids);
+
+    final stockMap = <String, int>{
+      for (final r in rows) r['uuid'] as String: (r['stock_quantity'] as int?) ?? 0,
+    };
+
+    final problems = <String>[];
+    final removed = <String>[];
+
+    for (int i = _items.length - 1; i >= 0; i--) {
+      final item = _items[i];
+      final currentStock = stockMap[item.productUuid] ?? 0;
+      if (currentStock <= 0) {
+        removed.add(item.name);
+        await CartService.removeItem(productUuid: item.productUuid);
+        _items.removeAt(i);
+      } else if (item.quantity > currentStock) {
+        problems.add('${item.name}: $currentStock ширхэг үлдсэн');
+        item.quantity = currentStock;
+        await CartService.updateItemQuantity(productUuid: item.productUuid, newQty: currentStock);
+      }
+    }
+
+    if (removed.isNotEmpty || problems.isNotEmpty) {
+      if (mounted) {
+        setState(() {});
+        final msgs = <String>[];
+        if (removed.isNotEmpty) msgs.add('Дууссан: ${removed.join(', ')}');
+        if (problems.isNotEmpty) msgs.add('Тоо хэмжээ өөрчлөгдсөн:\n${problems.join('\n')}');
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(msgs.join('\n')),
+          backgroundColor: const Color(0xFFF59E0B),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+        ));
+      }
+      return _items.isNotEmpty;
+    }
+    return true;
+  }
+
   // ── Payment gate ──────────────────────────────────────────────────────────
   Future<void> _checkAndContinue() async {
+    // Re-validate stock first
+    final stockOk = await _revalidateStock();
+    if (!mounted) return;
+    if (!stockOk) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Сагсан дахь бүх бараа дууссан байна'),
+        backgroundColor: Color(0xFFEF4444),
+        behavior: SnackBarBehavior.floating,
+      ));
+      return;
+    }
+
     final hasPayment = await PaymentService.hasPaymentMethod();
     if (!mounted) return;
     if (!hasPayment) {
@@ -168,7 +232,16 @@ class _CartPageState extends State<CartPage> {
       );
       return;
     }
-    context.push('/checkout');
+
+    // Show payment flow choice dialog
+    final choice = await showPaymentFlowDialog(context);
+    if (!mounted || choice == null) return;
+
+    if (choice == 'qpay') {
+      await showQPayQrDialog(context, amount: _grandTotal);
+    } else {
+      context.push('/checkout');
+    }
   }
 
   // ── Quantity controls (optimistic) ───────────────────────────────────────

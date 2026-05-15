@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -88,7 +89,11 @@ class SettingsPage extends StatelessWidget {
                     ),
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-                      onPressed: () { Navigator.pop(context); context.go('/login'); },
+                      onPressed: () async {
+                        Navigator.pop(context);
+                        await Supabase.instance.client.auth.signOut();
+                        if (context.mounted) context.go('/login');
+                      },
                       child: const Text('Гарах'),
                     ),
                   ],

@@ -258,4 +258,42 @@ class ProductService {
       return [];
     }
   }
+
+  static Future<List<Map<String, dynamic>>> addToFavorites({
+    required String userUuid,
+    required String productUuid,
+  }) async {
+    try {
+      var response = await Supabase.instance.client
+          .from('wishlists')
+          .insert({
+            'user_uuid': userUuid,
+            'product_uuid': productUuid,
+          })
+          .select();
+          
+      return response;
+    } catch (e) {
+      print('Error adding to favorites: $e');
+      return [];
+    }
+  }
+
+  static Future<int> getProductStock({
+    required String productUuid,
+  }) async {
+    try {
+      var response = await Supabase.instance.client
+          .from('products')
+          .select('stock_quantity')
+          .eq('uuid', productUuid)
+          .single();
+      
+      return response['stock_quantity'] as int;
+    } catch (e) {
+      print('Error getting product stock: $e');
+      return 0;
+    }
+  }
+
 }

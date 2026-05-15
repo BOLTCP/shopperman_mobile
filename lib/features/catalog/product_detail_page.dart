@@ -3,7 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shopperman_mobile/services/cart_service.dart';
 import 'package:shopperman_mobile/services/product_service.dart';
+import 'package:shopperman_mobile/services/wishlist_service.dart';
+import 'package:shopperman_mobile/services/review_service.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final Map<String, dynamic> productData;
@@ -22,11 +25,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   int _imgIndex = 0;
   int _qty = 1;
   bool _isFav = false;
+  bool _wishlistLoading = false;
+  List<Map<String, dynamic>> _reviews = [];
+  Map<String, dynamic> _ratingSummary = {'average': 0.0, 'count': 0, 'distribution': <int, int>{}};
+  bool _reviewsLoading = true;
   bool _showFloater = false;
   bool _descExpanded = false;
   List<String> _images = [];
   List<Map<String, dynamic>> _related = [];
   bool _relatedLoading = true;
+  List<String> _itemsFav = [];
+  bool? productIsFavoutire = false;
 
   // ── Parsed fields ───────────────────────────────────────
   late final Map<String, dynamic> _p;
@@ -40,6 +49,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   late final String? _categoryName;
   late final String? _categoryPath;
   late final Map<String, dynamic> _specs;
+  late final int stock;
 
   @override
   void initState() {
@@ -58,6 +68,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     _categoryName = _p['category_path_string'] as String?;
     _categoryPath = _p['category_path_string'] as String?;
     _specs = (_p['specs'] as Map<String, dynamic>?) ?? {};
+    productIsFavoutire = _itemsFav.contains(_p['uuid'] as String?);
 
     // Images
     final raw = _p['images_url'];
@@ -69,11 +80,66 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
     _scrollCtrl.addListener(_onScroll);
     _loadRelated();
+    _checkWishlist();
+    _loadReviews();
+    _fetchFavourites();
+    _fetchStock();
+  }
+
+  Future<void> _fetchStock() async {
+    try {
+
+      final stock = await ProductService.getProductStock(
+        productUuid: _p['uuid'] as String,
+      );
+
+      if (mounted) setState(() { this.stock = stock; });
+
+    } catch (e) {
+      debugPrint(e.toString());
+    }
+  }
+
+  Future<void> _fetchFavourites() async {
+    try {
+      final data = await WishlistService.getWishlist();
+      
+      if (mounted) setState(() { _itemsFav = data.map((item) => item['product_uuid'] as String).toList(); });
+    } catch (_) {
+      // favourites fetch failed silently
+    }
   }
 
   void _onScroll() {
     final show = _scrollCtrl.offset > 500;
     if (show != _showFloater) setState(() => _showFloater = show);
+  }
+
+  Future<void> _checkWishlist() async {
+    try {
+      final inList = await WishlistService.isInWishlist(_p['uuid'] as String);
+      if (mounted) setState(() => _isFav = inList);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleWishlist() async {
+    if (_wishlistLoading) return;
+    setState(() => _wishlistLoading = true);
+    try {
+      await WishlistService.toggleWishlist(_p['uuid'] as String);
+      if (mounted) setState(() => _isFav = !_isFav);
+    } catch (_) {}
+    if (mounted) setState(() => _wishlistLoading = false);
+  }
+
+  Future<void> _loadReviews() async {
+    try {
+      final reviews = await ReviewService.getProductReviews(_p['uuid'] as String);
+      final summary = await ReviewService.getProductRatingSummary(_p['uuid'] as String);
+      if (mounted) setState(() { _reviews = reviews; _ratingSummary = summary; _reviewsLoading = false; });
+    } catch (_) {
+      if (mounted) setState(() => _reviewsLoading = false);
+    }
   }
 
   Future<void> _loadRelated() async {
@@ -160,11 +226,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF1E293B))),
               ),
-              _iconBtn(Icons.copy_rounded, () => _copy(desc)),
+              _iconBtn(Icons.copy_rounded, () => _copy(desc), const Color(0xFF64748B)),
               const SizedBox(width: 4),
-              _iconBtn(Icons.share_rounded, _share),
+              _iconBtn(Icons.share_rounded, _share, const Color(0xFF64748B)),
               const SizedBox(width: 4),
-              _iconBtn(Icons.arrow_back_rounded, () => Navigator.pop(context)),
+              _iconBtn(Icons.arrow_back_rounded, () => Navigator.pop(context), const Color(0xFF64748B)),
             ]),
           ),
           // Body
@@ -187,7 +253,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
-  Widget _iconBtn(IconData icon, VoidCallback onTap) {
+  Widget _iconBtn(IconData icon, VoidCallback onTap, Color color) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -197,7 +263,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           color: const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(icon, size: 17, color: const Color(0xFF64748B)),
+        child: Icon(icon, size: 17, color: color),
       ),
     );
   }
@@ -299,6 +365,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   // ── Cart/Buy buttons ─────────────────────────────────────
   Future<void> _addToCart() async {
+    if (Supabase.instance.client.auth.currentSession == null) {
+      context.push('/login');
+      return;
+    }
     // Show feedback immediately — don't wait for the network call
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
@@ -336,12 +406,13 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   Widget _cartBtn({required bool compact}) {
+    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 0;
     return Expanded(
       flex: 3,
       child: SizedBox(
         height: compact ? 44 : 50,
         child: OutlinedButton(
-          onPressed: _addToCart,
+          onPressed: stock > 0 ? _addToCart : null,
           style: OutlinedButton.styleFrom(
             side: const BorderSide(color: Color(0xFFFF5A7D), width: 1.5),
             shape:
@@ -359,13 +430,43 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     );
   }
 
+  Future<void> _buyNow() async {
+    if (Supabase.instance.client.auth.currentSession == null) {
+      context.push('/login');
+      return;
+    }
+    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 0;
+    if (stock <= 0) return;
+    try {
+      await CartService.addToCart(
+        productUuid: _p['uuid'] as String,
+        productName: _name,
+        basePrice: _base,
+        discountPrice: _disc,
+        thumbnailUrl: _p['thumbnail_url'] as String?,
+        sku: _sku,
+        quantity: _qty,
+      );
+      if (mounted) context.push('/cart');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(
+            content: Text('Алдаа: $e'),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: const Color(0xFFEF4444)));
+    }
+  }
+
   Widget _buyBtn({required bool compact}) {
+    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 0;
     return Expanded(
       flex: 3,
       child: SizedBox(
         height: compact ? 44 : 50,
         child: ElevatedButton(
-          onPressed: () {},
+          onPressed: stock > 0 ? _buyNow : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFFF5A7D),
             foregroundColor: Colors.white,
@@ -521,7 +622,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           children: _related
                               .map((p) => UserProductBriefDescriptionTile(
                                   productData: p,
-                                  categoryName: _categoryName))
+                                  categoryName: _categoryName,
+                                  ))
                               .toList(),
                         ),
                       ),
@@ -675,17 +777,18 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   color: Color(0xFF1E293B))),
         ),
         // Action buttons
-        _iconBtn(Icons.bar_chart_rounded, () {}),
+        _iconBtn(Icons.bar_chart_rounded, () {}, const Color(0xFF64748B)),
         const SizedBox(width: 8),
         _iconBtn(
           _isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-          () => setState(() => _isFav = !_isFav),
+          _toggleWishlist,
+          _isFav ? const Color(0xFFEF4444) : const Color(0xFF64748B),
         ),
         const SizedBox(width: 8),
-        _iconBtn(Icons.share_rounded, _share),
+        _iconBtn(Icons.share_rounded, _share, const Color(0xFF64748B)),
         const SizedBox(width: 8),
         _iconBtn(Icons.content_copy_rounded,
-            () => _copy('${_categoryPath ?? ''}/${_p['uuid'] ?? ''}')),
+            () => _copy('${_categoryPath ?? ''}/${_p['uuid'] ?? ''}'), const Color(0xFF64748B)),
       ]),
     );
   }
@@ -998,38 +1101,199 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   Widget _buildRatingPlaceholder() {
+    final avg = (_ratingSummary['average'] as num?)?.toDouble() ?? 0.0;
+    final count = (_ratingSummary['count'] as num?)?.toInt() ?? 0;
+
     return Container(
       margin: const EdgeInsets.only(top: 8),
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Үнэлгээ, сэтгэгдэл',
-            style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF1E293B))),
-        const SizedBox(height: 12),
         Row(children: [
-          const Expanded(
-            child: Text('Сэтгэгдэл байхгүй',
-                style: TextStyle(
-                    fontSize: 13, color: Color(0xFF94A3B8))),
-          ),
-          ElevatedButton(
-            onPressed: () {},
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF5A7D),
-              foregroundColor: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            child: const Text('Сэтгэгдэл үлдээх',
-                style: TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w700)),
-          ),
+          const Text('Үнэлгээ, сэтгэгдэл',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
+          const Spacer(),
+          if (count > 0) ...[
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              ...List.generate(5, (i) => Icon(
+                i < avg.round() ? Icons.star_rounded : Icons.star_border_rounded,
+                size: 16, color: const Color(0xFFF59E0B),
+              )),
+              const SizedBox(width: 4),
+              Text('${avg.toStringAsFixed(1)} ($count)', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+            ]),
+          ],
         ]),
+        const SizedBox(height: 12),
+        if (_reviewsLoading)
+          const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFF5A7D))))
+        else if (_reviews.isEmpty)
+          Row(children: [
+            const Expanded(child: Text('Сэтгэгдэл байхгүй', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8)))),
+            ElevatedButton(
+              onPressed: _showReviewDialog,
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF5A7D), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              child: const Text('Сэтгэгдэл үлдээх', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+          ])
+        else ...[
+          ..._reviews.take(3).map((r) => _buildReviewCard(r)),
+          const SizedBox(height: 10),
+          Center(
+            child: ElevatedButton(
+              onPressed: _showReviewDialog,
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF5A7D), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              child: const Text('Сэтгэгдэл үлдээх', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+          ),
+        ],
       ]),
+    );
+  }
+
+  Widget _buildReviewCard(Map<String, dynamic> review) {
+    final rating = (review['rating'] as num?)?.toInt() ?? 0;
+    final body = review['body'] as String? ?? '';
+    final title = review['title'] as String? ?? '';
+    final profile = review['profiles'] as Map<String, dynamic>?;
+    final reviewerName = profile?['name'] as String? ?? 'Хэрэглэгч';
+    final isVerified = review['is_verified_purchase'] == true;
+    final createdAt = review['created_at'] as String? ?? '';
+    final dt = DateTime.tryParse(createdAt)?.toLocal();
+    final dateStr = dt != null ? '${dt.year}.${dt.month.toString().padLeft(2, '0')}.${dt.day.toString().padLeft(2, '0')}' : '';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFF),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          ...List.generate(5, (i) => Icon(
+            i < rating ? Icons.star_rounded : Icons.star_border_rounded,
+            size: 14, color: const Color(0xFFF59E0B),
+          )),
+          const SizedBox(width: 6),
+          Text(reviewerName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
+          if (isVerified) ...[
+            const SizedBox(width: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(color: const Color(0xFFECFDF5), borderRadius: BorderRadius.circular(4)),
+              child: const Text('Баталгаажсан', style: TextStyle(fontSize: 9, color: Color(0xFF059669), fontWeight: FontWeight.w700)),
+            ),
+          ],
+          const Spacer(),
+          Text(dateStr, style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+        ]),
+        if (title.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
+        ],
+        if (body.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(body, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.5)),
+        ],
+      ]),
+    );
+  }
+
+  void _showReviewDialog() {
+    int selectedRating = 0;
+    final titleCtrl = TextEditingController();
+    final bodyCtrl = TextEditingController();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          title: Row(children: [
+            Container(width: 32, height: 32, decoration: BoxDecoration(color: const Color(0xFFFFF7ED), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF59E0B))),
+            const SizedBox(width: 10),
+            const Text('Сэтгэгдэл үлдээх', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+          ]),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const SizedBox(height: 8),
+              const Text('Үнэлгээ:', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF64748B))),
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(5, (i) => GestureDetector(
+                onTap: () => setSt(() => selectedRating = i + 1),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Icon(
+                    i < selectedRating ? Icons.star_rounded : Icons.star_border_rounded,
+                    size: 32, color: const Color(0xFFF59E0B),
+                  ),
+                ),
+              ))),
+              const SizedBox(height: 16),
+              TextField(
+                controller: titleCtrl,
+                decoration: InputDecoration(
+                  hintText: 'Гарчиг (заавал биш)',
+                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF2563EB))),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: bodyCtrl,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: 'Сэтгэгдэл бичих...',
+                  hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF94A3B8)),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFF2563EB))),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                ),
+              ),
+            ]),
+          ),
+          actions: [
+            OutlinedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF64748B), side: const BorderSide(color: Color(0xFFE2E8F0)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Болих'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFF5A7D), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              onPressed: selectedRating > 0 ? () async {
+                Navigator.pop(ctx);
+                try {
+                  await ReviewService.submitReview(
+                    productUuid: _p['uuid'] as String,
+                    rating: selectedRating,
+                    title: titleCtrl.text.trim(),
+                    body: bodyCtrl.text.trim(),
+                  );
+                  _loadReviews();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Сэтгэгдэл амжилттай нэмэгдлээ'), behavior: SnackBarBehavior.floating, backgroundColor: Color(0xFF1E293B)),
+                    );
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Алдаа: $e'), behavior: SnackBarBehavior.floating, backgroundColor: const Color(0xFFEF4444)),
+                    );
+                  }
+                }
+              } : null,
+              child: const Text('Илгээх'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1070,7 +1334,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           child: SizedBox(
             height: 44,
             child: ElevatedButton(
-              onPressed: () {},
+              onPressed: _addToCart,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFFF5A7D),
                 foregroundColor: Colors.white,

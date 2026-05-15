@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shopperman_mobile/services/product_service.dart';
 
 class UserProductBriefDescriptionTile extends StatefulWidget {
   final Map<String, dynamic>? productData;
@@ -28,12 +31,16 @@ class _UserProductBriefDescriptionTileState
     _loadProductData();
   }
 
-  void _loadProductData() {
+  Future<void> _loadProductData() async {
     final product = widget.productData;
     if (product == null) return;
     final bp = (product['base_price'] as num?)?.toDouble() ?? 0.0;
     final dp = (product['discount_price'] as num?)?.toDouble();
     final brands = product['brands'] as Map<String, dynamic>?;
+
+    final prefs = await SharedPreferences.getInstance();
+    final productUuids = prefs.getStringList('productUuid') ?? [];
+
     setState(() {
       productName = product['name'] as String?;
       final rawImages = product['images_url'];
@@ -45,8 +52,10 @@ class _UserProductBriefDescriptionTileState
           ? ((bp - dp) / bp * 100).round()
           : 0;
       brandLogoUrl = brands?['logo_url'] as String?;
+      isFavourited = productUuids.contains(product['uuid']);
     });
   }
+
 
   void _copyProductPath() {
     final text = '${widget.productData!['category_path_string'] ?? ''}/${widget.productData!['uuid'] ?? ''}';
@@ -217,7 +226,12 @@ class _UserProductBriefDescriptionTileState
                     // Favourites button
                     Expanded(
                       child: InkWell(
-                        onTap: () => setState(() => isFavourited = !isFavourited),
+                        onTap: () { 
+                          ProductService.addToFavorites(userUuid: Supabase.instance.client.auth.currentUser!.id, productUuid: widget.productData!['uuid']); 
+                          setState(() {
+                            isFavourited = !isFavourited;
+                          }); 
+                        },
                         child: Container(
                           decoration: const BoxDecoration(
                             border: Border(

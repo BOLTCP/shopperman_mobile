@@ -61,6 +61,18 @@ class OrderService {
 
     await _db.from('order_items').insert(orderItems);
 
+    // Decrement stock for each purchased product
+    for (final item in items) {
+      final productUuid = item['product_uuid'] as String?;
+      final qty = (item['quantity'] as int?) ?? 1;
+      if (productUuid != null) {
+        await _db.rpc('decrement_stock', params: {
+          'p_product_uuid': productUuid,
+          'p_quantity': qty,
+        });
+      }
+    }
+
     await _db.from('notifications').insert({
       'user_uuid': userId,
       'type': 'order_confirmed',
@@ -94,5 +106,108 @@ class OrderService {
         .eq('order_uuid', orderUuid);
 
     return List<Map<String, dynamic>>.from(data);
+  }
+
+  static Future<Map<String, dynamic>?> getOrderDetail(
+      String orderUuid) async {
+    final data = await _db
+        .from('orders')
+        .select()
+        .eq('uuid', orderUuid)
+        .maybeSingle();
+
+    return data;
+  }
+
+  static Future<void> cancelOrder(String orderUuid) async {
+    final userId = _db.auth.currentUser?.id;
+    if (userId == null) throw Exception('Нэвтрэх шаардлагатай');
+
+    // Only allow cancelling confirmed orders
+    final order = await _db
+        .from('orders')
+        .select('status')
+        .eq('uuid', orderUuid)
+        .eq('user_uuid', userId)
+        .single();
+
+    final status = order['status'] as String;
+    if (status != 'confirmed' && status != 'pending') {
+      throw Exception('Зөвхөн баталгаажсан захиалгыг цуцлах боломжтой');
+    }
+
+    await _db.from('orders').update({
+      'status': 'cancelled',
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('uuid', orderUuid);
+
+    // Restore stock
+    final items = await getOrderItems(orderUuid);
+    for (final item in items) {
+      final productUuid = item['product_uuid'] as String?;
+      final qty = (item['quantity'] as int?) ?? 1;
+      if (productUuid != null) {
+        final product = await _db
+            .from('products')
+            .select('stock_quantity')
+            .eq('uuid', productUuid)
+            .maybeSingle();
+        if (product != null) {
+          final currentStock =
+              (product['stock_quantity'] as num?)?.toInt() ?? 0;
+          await _db
+              .from('products')
+              .update({'stock_quantity': currentStock + qty})
+              .eq('uuid', productUuid);
+        }
+      }
+    }
+
+    await _db.from('notifications').insert({
+      'user_uuid': userId,
+      'type': 'order_cancelled',
+      'title': 'Захиалга цуцлагдлаа',
+      'body': 'Таны захиалга амжилттай цуцлагдлаа.',
+      'order_uuid': orderUuid,
+    });
+  }
+
+  static Future<void> requestRefund({
+    required String orderUuid,
+    required String reason,
+  }) async {
+    final userId = _db.auth.currentUser?.id;
+    if (userId == null) throw Exception('Нэвтрэх шаардлагатай');
+
+    final order = await _db
+        .from('orders')
+        .select('status, refundable')
+        .eq('uuid', orderUuid)
+        .eq('user_uuid', userId)
+        .single();
+
+    if (order['refundable'] != true) {
+      throw Exception('Энэ захиалга буцаалт хийх боломжгүй');
+    }
+
+    final status = order['status'] as String;
+    if (status != 'delivered' && status != 'confirmed') {
+      throw Exception('Зөвхөн хүргэгдсэн эсвэл баталгаажсан захиалгад буцаалт хүсэх боломжтой');
+    }
+
+    await _db.from('orders').update({
+      'status': 'refund_requested',
+      'refund_reason': reason,
+      'refund_requested_at': DateTime.now().toIso8601String(),
+      'updated_at': DateTime.now().toIso8601String(),
+    }).eq('uuid', orderUuid);
+
+    await _db.from('notifications').insert({
+      'user_uuid': userId,
+      'type': 'refund_requested',
+      'title': 'Буцаалт хүсэлт илгээгдлээ',
+      'body': 'Таны буцаалтын хүсэлт хүлээн авагдлаа. Шалгасны дараа мэдэгдэл ирэх болно.',
+      'order_uuid': orderUuid,
+    });
   }
 }

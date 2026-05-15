@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/brands_strip.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
 import 'package:shopperman_mobile/services/product_service.dart';
+import 'package:shopperman_mobile/services/wishlist_service.dart';
 
 class UserFilteredPageNavigation extends StatefulWidget {
   final String categoryId;
@@ -24,6 +25,7 @@ class UserFilteredPageNavigation extends StatefulWidget {
 class _UserFilteredPageNavigationState
     extends State<UserFilteredPageNavigation> {
   final List<Map<String, dynamic>> _allProducts = [];
+  List<String> _itemsFav = [];
   bool _isLoading = true;
 
   @override
@@ -45,6 +47,11 @@ class _UserFilteredPageNavigationState
           _isLoading = false;
         });
       }
+
+      final data = await WishlistService.getWishlist();
+      
+      if (mounted) setState(() { _itemsFav = data.map((item) => item['product_uuid'] as String).toList(); });
+
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
