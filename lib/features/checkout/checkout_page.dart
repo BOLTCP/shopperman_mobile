@@ -520,7 +520,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF0F4FF),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: DynamicNavAppBar(
           title: 'Захиалга оруулах',
           currentLocation: NavLocation.other,
@@ -534,7 +534,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: DynamicNavAppBar(
         title: 'Захиалга оруулах',
         subtitle: '${_items.length} бүтээгдэхүүн',

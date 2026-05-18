@@ -293,7 +293,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
     final displayName = [if (surname.isNotEmpty) surname, if (name.isNotEmpty) name].join(' ');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         elevation: 0,
@@ -403,8 +403,8 @@ class _PersonalInformationState extends State<PersonalInformation> {
                           child: const Icon(Icons.person_rounded, size: 15, color: Color(0xFF2563EB)),
                         ),
                         const SizedBox(width: 8),
-                        const Text('Хувийн мэдээлэл',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
+                        Text('Хувийн мэдээлэл',
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color)),
                       ]),
                       Row(children: [
                         if (_isEditing) ...[                          OutlinedButton.icon(
@@ -458,7 +458,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
                   const SizedBox(height: 14),
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
                     ),
@@ -519,13 +519,13 @@ class _PersonalInformationState extends State<PersonalInformation> {
                       child: const Icon(Icons.bolt_rounded, size: 15, color: Color(0xFF7C3AED)),
                     ),
                     const SizedBox(width: 8),
-                    const Text('Түргэн товч',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
+                    Text('Түргэн товч',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color)),
                   ]),
                   const SizedBox(height: 12),
                   Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: Theme.of(context).cardColor,
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
                     ),
@@ -602,12 +602,12 @@ class _PersonalInformationState extends State<PersonalInformation> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Хүргэлтийн хаяг', style: TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500)),
+                    Text('Хүргэлтийн хаяг', style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.titleSmall?.color, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 2),
-                    Text(primaryLabel, style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B), fontWeight: FontWeight.w600)),
+                    Text(primaryLabel, style: TextStyle(fontSize: 14, color: Theme.of(context).textTheme.labelLarge?.color, fontWeight: FontWeight.w600)),
                     for (final extra in extras) ...[
                       const SizedBox(height: 2),
-                      Text(extra, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                      Text(extra, style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.labelSmall?.color)),
                     ],
                   ],
                 ),
@@ -639,9 +639,9 @@ class _PersonalInformationState extends State<PersonalInformation> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w500)),
+                    Text(title, style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.labelSmall?.color, fontWeight: FontWeight.w500)),
                     const SizedBox(height: 2),
-                    Text(value, style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B), fontWeight: FontWeight.w600)),
+                    Text(value, style: TextStyle(fontSize: 14, color:  Theme.of(context).textTheme.labelLarge?.color, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -664,8 +664,8 @@ class _PersonalInformationState extends State<PersonalInformation> {
             decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
             child: Icon(icon, size: 18, color: color),
           ),
-          title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
-          subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+          title: Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.titleLarge?.color)),
+          subtitle: Text(subtitle, style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.titleSmall?.color)),
           trailing: Container(
             width: 28, height: 28,
             decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(8)),

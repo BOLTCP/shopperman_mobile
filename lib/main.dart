@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shopperman_mobile/features/admin/pages/admin_personal_information.dart';
+import 'package:shopperman_mobile/services/theme_controller.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:go_router/go_router.dart';
@@ -13,11 +14,15 @@ import 'features/admin/widgets/filtered_page.dart';
 import 'features/catalog/filtered_page.dart';
 import 'features/catalog/product_detail_page.dart';
 import 'features/cart/cart_page.dart';
+import 'services/guest_service.dart';
 import 'features/checkout/checkout_page.dart';
 import 'features/splash/splash_page.dart';
 import 'features/orders/order_history_page.dart';
 import 'features/orders/order_detail_page.dart';
 import 'features/wishlist/wishlist_page.dart';
+import 'features/settings/settings_page.dart';
+
+final themeController = ThemeController();
 
 Future<void> main() async {
   await dotenv.load(fileName: ".env");
@@ -37,7 +42,7 @@ final GoRouter router = GoRouter(
     final isAuthRoute = loc == '/login' || loc == '/signup';
     final isSplash = loc == '/';
 
-    // Public routes — accessible without login
+    // Public routes — accessible without login and in guest mode
     const publicRoutes = {
       '/home',
       '/product_detail',
@@ -46,7 +51,19 @@ final GoRouter router = GoRouter(
     };
 
     if (isSplash) return null;
+
+    // If user just logged in, clear guest mode
+    if (isLoggedIn && GuestService.isGuest) {
+      GuestService.exitGuestMode();
+    }
+
     if (isLoggedIn && isAuthRoute) return '/home';
+
+    // Allow guests to browse public routes
+    if (GuestService.isGuest && publicRoutes.contains(loc)) {
+      return null;
+    }
+
     if (!isLoggedIn && !isAuthRoute && !publicRoutes.contains(loc)) {
       return '/login';
     }
@@ -148,6 +165,7 @@ final GoRouter router = GoRouter(
         final extra = state.extra as Map<String, dynamic>? ?? {};
         return ProductDetailPage(
           productData: extra['productData'] as Map<String, dynamic>? ?? {},
+          categoryName: extra['categoryName'] as String,
         );
       },
     ),
@@ -160,6 +178,7 @@ final GoRouter router = GoRouter(
           categoryId: extra['categoryId'] as String? ?? '',
           categoryName: extra['categoryName'] as String? ?? '',
           categoryPath: extra['categoryPath'] as String?,
+          selectedBrand: extra['selectedBrand'] as String? ?? '',
         );
       },
     ),
@@ -180,6 +199,11 @@ final GoRouter router = GoRouter(
       name: 'wishlist',
       builder: (context, state) => const WishlistPage(),
     ),
+    GoRoute(
+      path: '/settings',
+      name: 'settings',
+      builder: (context, state) => const SettingsPage(),
+    ),
   ],
 );
 
@@ -188,14 +212,18 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'Shopperman',
-      routerConfig: router,
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ), 
+    return ListenableBuilder(
+      listenable: themeController,
+      builder: (context, _) {
+        return MaterialApp.router(
+          title: 'Shopperman',
+          routerConfig: router,
+          debugShowCheckedModeBanner: false,
+          theme: ThemeController.lightTheme,
+          darkTheme: ThemeController.darkTheme,
+          themeMode: themeController.themeMode,
+        );
+      },
     );
   }
 }

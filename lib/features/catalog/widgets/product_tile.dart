@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shopperman_mobile/services/guest_service.dart';
 import 'package:shopperman_mobile/services/product_service.dart';
 
 class UserProductBriefDescriptionTile extends StatefulWidget {
@@ -86,13 +87,16 @@ class _UserProductBriefDescriptionTileState
         onTap: () {
           context.pushNamed(
             'product_detail',
-            extra: {'productData': widget.productData},
+            extra: {
+              'productData': widget.productData,
+              'categoryName': widget.categoryName,
+            },
           );
         },
         borderRadius: BorderRadius.circular(14),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(14),
             boxShadow: [
               BoxShadow(
@@ -226,7 +230,8 @@ class _UserProductBriefDescriptionTileState
                     // Favourites button
                     Expanded(
                       child: InkWell(
-                        onTap: () { 
+                        onTap: () {
+                          if (!GuestService.requireAuth(context, message: 'Хүслийн жагсаалт ашиглахын тулд нэвтэрнэ үү.')) return;
                           ProductService.addToFavorites(userUuid: Supabase.instance.client.auth.currentUser!.id, productUuid: widget.productData!['uuid']); 
                           setState(() {
                             isFavourited = !isFavourited;
@@ -266,20 +271,20 @@ class _UserProductBriefDescriptionTileState
                     children: [
                       Text(
                         productName ?? 'Нэр байхгүй',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 10,
-                            color: Color(0xFF1E293B),
+                            color: Theme.of(context).colorScheme.onSurface,
                             height: 1.3),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         widget.categoryName ?? 'Ангилалгүй',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 8,
-                            color: Color(0xFF1E293B),
+                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
                             height: 1.3),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -303,10 +308,10 @@ class _UserProductBriefDescriptionTileState
                                     decorationColor: Colors.grey[500])),
                           ] else ...[
                             Text(_formatPrice(basePrice ?? 0),
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 12,
-                                    color: Color(0xFF1E293B))),
+                                    color: Theme.of(context).colorScheme.onSurface)),
                           ],
                         ],
                       ),

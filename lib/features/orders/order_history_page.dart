@@ -59,7 +59,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         elevation: 0,
@@ -110,7 +110,7 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: color.withValues(alpha: 0.2)),
           boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
@@ -129,9 +129,9 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
               const SizedBox(height: 2),
-              Text(createdAt, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+              Text(createdAt, style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.titleMedium?.color)),
             ])),
-            Text(_fmt(total), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1E293B))),
+            Text(_fmt(total), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Theme.of(context).textTheme.titleMedium?.color)),
           ]),
           const SizedBox(height: 10),
           const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -140,9 +140,9 @@ class _OrderHistoryPageState extends State<OrderHistoryPage> {
             const Icon(Icons.tag_rounded, size: 13, color: Color(0xFF94A3B8)),
             const SizedBox(width: 4),
             Expanded(
-              child: Text(
+              child: Text(  
                 (order['uuid'] as String? ?? '').substring(0, 8).toUpperCase(),
-                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600, letterSpacing: 1),
+                style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600, letterSpacing: 1),
               ),
             ),
             const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFF94A3B8)),

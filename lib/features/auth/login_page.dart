@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shopperman_mobile/main.dart' show themeController;
+import 'package:shopperman_mobile/services/guest_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -212,6 +214,7 @@ class _LoginPageState extends State<LoginPage> {
       
         if (profile != null) {
           await _saveCredentials();
+          await themeController.loadFromProfile(profile['uuid'] as String);
           if (mounted) {
             setState(() => _isLoading = false);
             context.go('/home', extra: profile['uuid']);
@@ -236,7 +239,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: SingleChildScrollView(
           child: Column(
@@ -321,7 +324,7 @@ class _LoginPageState extends State<LoginPage> {
                               child: _rememberMe ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
                             ),
                             const SizedBox(width: 8),
-                            const Text('Намайг санах', style: TextStyle(fontSize: 13, color: Color(0xFF475569))),
+                            Text('Намайг санах', style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.labelSmall?.color)),
                           ],
                         ),
                       ),
@@ -364,10 +367,27 @@ class _LoginPageState extends State<LoginPage> {
                       const SizedBox(height: 16),
                       TextButton(
                         onPressed: () => context.push('/signup'),
-                        child: RichText(text: const TextSpan(style: TextStyle(fontSize: 13), children: [
-                          TextSpan(text: 'Бүртгэл байхгүй юу? ', style: TextStyle(color: Color(0xFF64748B))),
+                        child: RichText(text: TextSpan(style: TextStyle(fontSize: 13), children: [
+                          TextSpan(text: 'Бүртгэл байхгүй юу? ', style: TextStyle(color: Theme.of(context).textTheme.titleSmall?.color)),
                           TextSpan(text: 'Бүртгүүлэх', style: TextStyle(color: Color(0xFF2563EB), fontWeight: FontWeight.w700)),
                         ])),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton(
+                          onPressed: () {
+                            GuestService.enterGuestMode();
+                            context.go('/home');
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF64748B),
+                            side: const BorderSide(color: Color(0xFFE2E8F0)),
+                            padding: const EdgeInsets.symmetric(vertical: 15),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          child: const Text('Зочноор үргэлжлүүлэх', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                        ),
                       ),
                       const SizedBox(height: 40),
                     ],

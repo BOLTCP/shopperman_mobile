@@ -408,7 +408,7 @@ class _CartPageState extends State<CartPage> {
     final count = _items.fold<int>(0, (s, i) => s + i.quantity);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: DynamicNavAppBar(
         title: 'Миний сагс',
         subtitle: _loading ? null : _itemCountLabel(count),

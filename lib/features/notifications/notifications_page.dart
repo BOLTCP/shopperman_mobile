@@ -78,7 +78,7 @@ class _NotificationsPageState extends State<NotificationsPage>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         elevation: 0,
@@ -219,6 +219,7 @@ class _DeliveryTab extends StatefulWidget {
 
 class _DeliveryTabState extends State<_DeliveryTab> {
   List<Map<String, dynamic>> _activeOrders = [];
+  List<Map<String, dynamic>> _ordersItems = [];
   bool _loading = true;
 
   static const _statusMeta = <String, Map<String, dynamic>>{
@@ -244,9 +245,16 @@ class _DeliveryTabState extends State<_DeliveryTab> {
           .select('uuid, status, shipping_address, delivery_notes, grand_total, created_at')
           .eq('user_uuid', userId)
           .order('created_at', ascending: false);
+
+      final itemsData = await Supabase.instance.client
+          .from('order_items')
+          .select('order_uuid, quantity, snapshot_name, line_total')
+          .inFilter('order_uuid', data.map((e) => e['uuid']).toList());
+
       if (mounted) {
         setState(() {
           _activeOrders = List<Map<String, dynamic>>.from(data);
+          _ordersItems = List<Map<String, dynamic>>.from(itemsData);
           _loading = false;
         });
       }
@@ -321,7 +329,7 @@ class _DeliveryTabState extends State<_DeliveryTab> {
               ]),
             )
           else
-            ...active.map((o) => _buildShipmentCard(o)),
+            ...active.map((o) => _buildShipmentCard(o, _ordersItems.where((item) => item['order_uuid'] == o['uuid']).toList())),
 
           // ── Delivery notifications ──
           if (widget.items.isNotEmpty) ...[
@@ -338,14 +346,14 @@ class _DeliveryTabState extends State<_DeliveryTab> {
               padding: EdgeInsets.only(left: 2, bottom: 8, top: 16),
               child: Text('Өмнөх хүргэлтүүд', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
             ),
-            ...past.map((o) => _buildShipmentCard(o, compact: true)),
+            ...past.map((o) => _buildShipmentCard(o, _ordersItems, compact: true)),
           ],
         ],
       ),
     );
   }
 
-  Widget _buildShipmentCard(Map<String, dynamic> order, {bool compact = false}) {
+  Widget _buildShipmentCard(Map<String, dynamic> order, _ordersItems, {bool compact = false}) {
     final status = order['status'] as String? ?? 'confirmed';
     final meta = _statusMeta[status] ?? _statusMeta['confirmed']!;
     final color = meta['color'] as Color;
@@ -362,7 +370,7 @@ class _DeliveryTabState extends State<_DeliveryTab> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(14),
         border: compact ? null : Border.all(color: color.withValues(alpha: 0.25)),
         boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
@@ -382,7 +390,7 @@ class _DeliveryTabState extends State<_DeliveryTab> {
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color)),
             Text(_relativeTime(order['created_at'] as String?),
-                style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+                style: TextStyle(fontSize: 10, color: Theme.of(context).textTheme.labelSmall?.color)),
           ])),
           Text(_fmt(total), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
         ]),
@@ -394,16 +402,42 @@ class _DeliveryTabState extends State<_DeliveryTab> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Icon(Icons.location_on_outlined, size: 15, color: Color(0xFF64748B)),
             const SizedBox(width: 6),
-            Expanded(child: Text(addrText, style: const TextStyle(fontSize: 12, color: Color(0xFF475569), height: 1.4))),
+            Expanded(child: Text('Хүргэлтийн хаяг: $addrText', style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.labelMedium?.color, height: 1.4))),
           ]),
           if (addrName.isNotEmpty || addrPhone.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: 21, top: 3),
               child: Text(
                 [if (addrName.isNotEmpty) addrName, if (addrPhone.isNotEmpty) addrPhone].join(' · '),
-                style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8)),
+                style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.labelSmall?.color),
               ),
             ),
+        ],
+        if (_ordersItems.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          const SizedBox(height: 10),
+          Row(children: [
+            const Icon(Icons.shopping_bag_outlined, size: 15, color: Color(0xFF64748B)),
+            const SizedBox(width: 6),
+            Text('Бүтээгдэхүүнүүд', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.titleLarge?.color)),
+          ]),
+          const SizedBox(height: 6),
+          ...(_ordersItems as List).map<Widget>((item) {
+            final name = item['snapshot_name'] as String? ?? '';
+            final qty = item['quantity'] as num? ?? 0;
+            final lineTotal = (item['line_total'] as num?)?.toDouble() ?? 0;
+            return Padding(
+              padding: const EdgeInsets.only(left: 21, bottom: 4),
+              child: Row(children: [
+                Expanded(child: Text(name, style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.bodyMedium?.color), overflow: TextOverflow.ellipsis)),
+                const SizedBox(width: 8),
+                Text('x$qty', style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.bodySmall?.color)),
+                const SizedBox(width: 8),
+                Text(_fmt(lineTotal), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.bodyLarge?.color)),
+              ]),
+            );
+          }),
         ],
         // notes
         if (notes.isNotEmpty && !compact) ...[
@@ -538,10 +572,10 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
           color: _expanded
-              ? Colors.white
+              ? Theme.of(context).cardColor
               : isUnread
-                  ? const Color(0xFFEFF6FF)
-                  : Colors.white,
+                  ? Theme.of(context).cardColor
+                  : Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(14),
           border: isUnread && !_expanded
               ? Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.2))
@@ -593,7 +627,7 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
                         style: TextStyle(
                           fontWeight: isUnread ? FontWeight.w700 : FontWeight.w600,
                           fontSize: 13,
-                          color: const Color(0xFF1E293B),
+                          color: Theme.of(context).textTheme.titleLarge?.color,
                         ),
                       ),
                       if (!_expanded && body.isNotEmpty)
@@ -602,7 +636,7 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
                           child: Text(body,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), height: 1.4),
+                            style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.labelSmall?.color, height: 1.4),
                           ),
                         ),
                     ],
@@ -647,7 +681,7 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
                     const SizedBox(height: 12),
                     if (body.isNotEmpty)
                       Text(body,
-                        style: const TextStyle(fontSize: 13, color: Color(0xFF475569), height: 1.6),
+                        style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.labelMedium?.color, height: 1.6),
                       ),
                     const SizedBox(height: 12),
                     Row(children: [
@@ -660,7 +694,7 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Icon(icon, size: 12, color: color),
                           const SizedBox(width: 4),
-                          Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color)),
+                          Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.labelSmall?.color)),
                         ]),
                       ),
                       const Spacer(),
@@ -668,7 +702,7 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
                       const SizedBox(width: 4),
                       Text(
                         _formatDate(n['created_at'] as String?),
-                        style: TextStyle(fontSize: 10, color: Colors.grey[500], fontWeight: FontWeight.w500),
+                        style: TextStyle(fontSize: 10, color: Theme.of(context).textTheme.labelSmall?.color, fontWeight: FontWeight.w500),
                       ),
                     ]),
                   ],

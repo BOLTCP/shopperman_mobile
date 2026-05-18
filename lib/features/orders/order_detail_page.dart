@@ -181,7 +181,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         elevation: 0,
@@ -238,7 +238,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: color.withValues(alpha: 0.25)),
         boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
@@ -255,9 +255,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         const SizedBox(height: 12),
         Text(label, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
         const SizedBox(height: 4),
-        Text('Захиалгын дугаар: #$orderId', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), fontWeight: FontWeight.w600, letterSpacing: 0.5)),
+        Text('Захиалгын дугаар: #$orderId', style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.titleMedium?.color, fontWeight: FontWeight.w600, letterSpacing: 0.5)),
         const SizedBox(height: 4),
-        Text(createdAt, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8))),
+        Text(createdAt, style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.titleMedium?.color)),
       ]),
     );
   }
@@ -266,7 +266,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(14),
         boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
       ),
@@ -284,7 +284,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             margin: EdgeInsets.only(bottom: i < _items.length - 1 ? 10 : 0),
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFF),
+              color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(children: [
@@ -298,12 +298,12 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
+                  Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.titleMedium?.color)),
                   const SizedBox(height: 4),
-                  Text('x$qty', style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+                  Text('x$qty', style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.bodyMedium?.color)),
                 ]),
               ),
-              Text(_fmt(lineTotal), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
+              Text(_fmt(lineTotal), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.titleMedium?.color)),
             ]),
           );
         }),
@@ -325,7 +325,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(14),
         boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
       ),
@@ -341,8 +341,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _summaryRow(String label, String value, {bool bold = false}) {
     return Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-      Text(label, style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.w700 : FontWeight.w500, color: bold ? const Color(0xFF1E293B) : const Color(0xFF64748B))),
-      Text(value, style: TextStyle(fontSize: bold ? 16 : 13, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: const Color(0xFF1E293B))),
+      Text(label, style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.w700 : FontWeight.w500, color: bold ? Theme.of(context).textTheme.titleLarge?.color : Theme.of(context).textTheme.bodyMedium?.color)),
+      Text(value, style: TextStyle(fontSize: bold ? 16 : 13, fontWeight: bold ? FontWeight.w800 : FontWeight.w600, color: Theme.of(context).textTheme.titleMedium?.color)),
     ]);
   }
 
@@ -357,18 +357,18 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(14),
         boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Хүргэлтийн мэдээлэл', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
+        Text('Хүргэлтийн мэдээлэл', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.titleLarge?.color)),
         if (addrText.isNotEmpty) ...[
           const SizedBox(height: 10),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFF64748B)),
             const SizedBox(width: 6),
-            Expanded(child: Text(addrText, style: const TextStyle(fontSize: 13, color: Color(0xFF475569)))),
+            Expanded(child: Text(addrText, style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.titleMedium?.color))),
           ]),
         ],
         if (payType.isNotEmpty) ...[
@@ -376,7 +376,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           Row(children: [
             const Icon(Icons.payment_rounded, size: 16, color: Color(0xFF64748B)),
             const SizedBox(width: 6),
-            Text(payType == 'bank_card' ? 'Банкны карт' : 'Хэтэвч', style: const TextStyle(fontSize: 13, color: Color(0xFF475569))),
+            Text(payType == 'bank_card' ? 'Банкны карт' : 'Хэтэвч', style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.titleMedium?.color)),
           ]),
         ],
         if (notes.isNotEmpty) ...[

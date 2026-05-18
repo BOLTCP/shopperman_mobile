@@ -82,7 +82,7 @@ class _WishlistPageState extends State<WishlistPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         elevation: 0,
@@ -158,7 +158,7 @@ class _WishlistPageState extends State<WishlistPage> {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(14),
             boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
           ),
@@ -174,15 +174,15 @@ class _WishlistPageState extends State<WishlistPage> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (brandName != null && brandName.isNotEmpty)
-                  Text(brandName, style: const TextStyle(fontSize: 11, color: Color(0xFF94A3B8), fontWeight: FontWeight.w600)),
-                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
+                  Text(brandName, style: TextStyle(fontSize: 11, color: Theme.of(context).textTheme.titleSmall?.color, fontWeight: FontWeight.w600)),
+                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.labelLarge?.color)),
                 const SizedBox(height: 6),
                 Row(children: [
                   Text(disc != null ? _fmt(disc) : _fmt(base),
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFFFF5A7D))),
                   if (disc != null) ...[
                     const SizedBox(width: 6),
-                    Text(_fmt(base), style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8), decoration: TextDecoration.lineThrough)),
+                    Text(_fmt(base), style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.labelSmall?.color, decoration: TextDecoration.lineThrough)),
                   ],
                 ]),
                 const SizedBox(height: 4),

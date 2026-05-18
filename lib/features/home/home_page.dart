@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shopperman_mobile/features/admin/widgets/catalogue_tree.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/brands_strip.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
+import 'package:shopperman_mobile/services/guest_service.dart';
 import 'package:shopperman_mobile/services/payment_service.dart';
 import 'package:shopperman_mobile/services/product_service.dart';
 import 'package:shopperman_mobile/services/wishlist_service.dart';
@@ -54,14 +55,15 @@ class _HomePageState extends State<HomePage> {
 
   void _onItemTapped(int index) {
     // Require login for profile tab
-    if (index == 2 && Supabase.instance.client.auth.currentSession == null) {
-      context.push('/login');
+    if (index == 2 && !GuestService.isLoggedIn) {
+      GuestService.showLoginPrompt(context, message: 'Бүртгэл хэсгийг ашиглахын тулд нэвтэрнэ үү.');
       return;
     }
     setState(() => _selectedIndex = index);
   }
 
   Future<void> _performSearch(String query) async {
+
     if (query.trim().isEmpty) {
       setState(() { _searchResults = []; _searching = false; });
       return;
@@ -80,7 +82,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         elevation: 0,
@@ -165,9 +167,15 @@ class _HomePageState extends State<HomePage> {
                     Row(children: [
                       _iconBtn(Icons.search_rounded, () => setState(() => _showSearch = true)),
                       const SizedBox(width: 6),
-                      _iconBtn(Icons.notifications_outlined, () => context.push('/notifications')),
+                      _iconBtn(Icons.notifications_outlined, () {
+                        if (!GuestService.requireAuth(context, message: 'Мэдэгдэл харахын тулд нэвтэрнэ үү.')) return;
+                        context.push('/notifications');
+                      }),
                       const SizedBox(width: 6),
-                      _iconBtn(Icons.shopping_cart_outlined, () => context.push('/cart')),
+                      _iconBtn(Icons.shopping_cart_outlined, () {
+                        if (!GuestService.requireAuth(context, message: 'Сагс ашиглахын тулд нэвтэрнэ үү.')) return;
+                        context.push('/cart');
+                      }),
                     ]),
                   ],
                 ),
@@ -289,6 +297,7 @@ class _DashboardPageState extends State<_DashboardPage> {
   }
 
   Future<void> _fetchFavourites() async {
+    if (!GuestService.isLoggedIn) return;
     try {
       final data = await WishlistService.getWishlist();
       
@@ -343,11 +352,11 @@ class _DashboardPageState extends State<_DashboardPage> {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFF1F5F9),
+                        color: isSelected ? const Color(0xFF2563EB) : Theme.of(context).cardColor,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFE2E8F0)),
                       ),
-                      child: Text(cat['name']!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isSelected ? Colors.white : const Color(0xFF475569))),
+                      child: Text(cat['name']!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isSelected ? Colors.white : Theme.of(context).textTheme.labelSmall?.color)),
                     ),
                   );
                 }).toList(),
@@ -360,7 +369,7 @@ class _DashboardPageState extends State<_DashboardPage> {
               onPressed: () {
                 setSt(() => tempSelected.clear());
               },
-              child: const Text('Цэвэрлэх'),
+              child: Text('Цэвэрлэх', style: TextStyle(color: Theme.of(context).textTheme.titleSmall?.color)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
@@ -380,7 +389,7 @@ class _DashboardPageState extends State<_DashboardPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Column(
         children: [
           Padding(
@@ -440,7 +449,7 @@ class _DashboardPageState extends State<_DashboardPage> {
                     return Padding(
                       padding: const EdgeInsets.only(right: 6),
                       child: Chip(
-                        label: Text(name, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                        label: Text(name, style: TextStyle(color: Theme.of(context).textTheme.titleSmall?.color, fontSize: 10, fontWeight: FontWeight.w600)),
                         deleteIcon: const Icon(Icons.close, size: 14),
                         onDeleted: () {
                           setState(() => _selectedCategories.remove(path));
@@ -448,7 +457,7 @@ class _DashboardPageState extends State<_DashboardPage> {
                         },
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        backgroundColor: const Color(0xFFDBEAFE),
+                        backgroundColor: Theme.of(context).cardColor,
                         side: BorderSide.none,
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                       ),
@@ -481,7 +490,11 @@ class _DashboardPageState extends State<_DashboardPage> {
                           mainAxisSpacing: 12,
                         ),
                         itemCount: _products.length,
-                        itemBuilder: (_, index) => UserProductBriefDescriptionTile(productData: _products[index]),
+                        itemBuilder: (_, index) => 
+                          UserProductBriefDescriptionTile(
+                            productData: _products[index],
+                            categoryName: _availableCategories.firstWhere((cat) => cat['path'] == _products[index]['category_path_string'])['name'],
+                          ),
                       ),
           ),
         ],
@@ -510,7 +523,7 @@ class _SearchPageState extends State<_SearchPage> with SingleTickerProviderState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Column(
         children: [
           Padding(
@@ -555,7 +568,7 @@ class _SearchPageState extends State<_SearchPage> with SingleTickerProviderState
           ),
           Expanded(
             child: _isBrandSearch
-                ? const UserBrandsToProduct()
+                ? UserBrandsToProduct()
                 : CategoryInfoWidget(
                     onLeafTap: (id, name, path) => context.push(
                       '/user_filtered_page_navigation',
@@ -579,7 +592,7 @@ class _CartPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         elevation: 0,
@@ -639,12 +652,12 @@ class _ProfilePageState extends State<ProfilePage> {
           const SizedBox(width: 10),
           const Text('Системээс гарах?', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         ]),
-        content: const Text('Та системээс гарахдаа итгэлтэй байна уу?', style: TextStyle(fontSize: 13, color: Color(0xFF64748B))),
+        content: Text('Та системээс гарахдаа итгэлтэй байна уу?', style: TextStyle(fontSize: 13, color: Theme.of(context).textTheme.titleSmall?.color)),
         actions: [
           OutlinedButton(
             style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF64748B), side: const BorderSide(color: Color(0xFFE2E8F0)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Буцах'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text('Буцах', style: TextStyle(color: Theme.of(context).textTheme.titleSmall?.color)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
@@ -834,13 +847,7 @@ class _ProfilePageState extends State<ProfilePage> {
     final name = profile?['name'] as String? ?? '';
     final displayName = name.isNotEmpty ? name : 'Хэрэглэгч';
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF1E293B),
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: const Text('Бүртгэл', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 18)),
-      ),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SingleChildScrollView(
         child: Column(
           children: [
@@ -909,7 +916,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     context.push('/profile', extra: widget.userUuid).then((_) => _fetchPfp());
                   }),
                   _profileTile(Icons.settings_outlined, 'Тохиргоо', const Color(0xFF7C3AED), isLast: false, onTap: () {
-                    context.push('/profile', extra: widget.userUuid);
+                    context.push('/settings');
                   }),
                   _profileTile(Icons.history_rounded, 'Захиалгын түүх', const Color(0xFF22C55E), isLast: false, onTap: () {
                     context.push('/order_history');
@@ -944,7 +951,7 @@ class _ProfilePageState extends State<ProfilePage> {
         _paymentLoading
             ? Container(
                 height: 90,
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))]),
+                decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))]),
                 child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB))),
               )
             : _paymentMethod == null
@@ -960,10 +967,10 @@ class _ProfilePageState extends State<ProfilePage> {
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.5),
-          boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
+          border: Border.all(color: Theme.of(context).dividerColor, width: 1.5),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
         ),
         child: Column(children: [
           Container(
@@ -1116,9 +1123,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _profileCard(List<Widget> children) => Container(
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: Theme.of(context).cardColor,
       borderRadius: BorderRadius.circular(14),
-      boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
+      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
     ),
     child: Column(children: children),
   );
@@ -1132,11 +1139,11 @@ class _ProfilePageState extends State<ProfilePage> {
           decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
           child: Icon(icon, size: 18, color: color),
         ),
-        title: Text(title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF1E293B))),
+        title: Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface)),
         trailing: const Icon(Icons.chevron_right_rounded, size: 16, color: Color(0xFF94A3B8)),
         onTap: onTap,
       ),
-      if (!isLast) const Divider(height: 1, indent: 70, color: Color(0xFFF1F5F9)),
+      if (!isLast) Divider(height: 1, indent: 70, color: Theme.of(context).dividerColor),
     ]);
   }
 }

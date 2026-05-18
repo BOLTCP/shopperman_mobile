@@ -59,6 +59,21 @@ class BrandService {
     }
   }
 
+  static Future<List<Map<String, dynamic>>> getBrandsCats(String uuid) async {
+    try {
+      final response = await Supabase.instance.client
+          .from('brand_categories')
+          .select('*, categories(cat_name, slug, path_string)')
+          .eq('brand_id', uuid)
+          .order('created_at', ascending: false);
+
+      return response;
+    } catch (e) {
+      print('Error fetching brands: $e');
+      return [];
+    }
+  }
+
   static Future<bool> deleteBrand(String uuid) async {
     try {
       await Supabase.instance.client

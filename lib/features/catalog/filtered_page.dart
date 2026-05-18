@@ -2,19 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/brands_strip.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
+import 'package:shopperman_mobile/services/brand_service.dart';
 import 'package:shopperman_mobile/services/product_service.dart';
 import 'package:shopperman_mobile/services/wishlist_service.dart';
+import 'package:shopperman_mobile/shared/utils/product_filter_utils.dart';
 
 class UserFilteredPageNavigation extends StatefulWidget {
   final String categoryId;
   final String categoryName;
   final String? categoryPath;
+  final String? selectedBrand;
 
   const UserFilteredPageNavigation({
     super.key,
     required this.categoryId,
     required this.categoryName,
     this.categoryPath,
+    this.selectedBrand,
   });
 
   @override
@@ -26,7 +30,19 @@ class _UserFilteredPageNavigationState
     extends State<UserFilteredPageNavigation> {
   final List<Map<String, dynamic>> _allProducts = [];
   List<String> _itemsFav = [];
+  String? _activeBrandSlug;
   bool _isLoading = true;
+  String _sortOrder = 'asc';
+
+  List<Map<String, dynamic>> get _displayProducts {
+    final filtered = filterProductsByBrandSlug(_allProducts, _activeBrandSlug);
+    filtered.sort((a, b) {
+      final aPrice = (a['base_price'] as num?)?.toDouble() ?? 0.0;
+      final bPrice = (b['base_price'] as num?)?.toDouble() ?? 0.0;
+      return _sortOrder == 'desc' ? aPrice.compareTo(bPrice) : bPrice.compareTo(aPrice);
+    });
+    return filtered;
+  }
 
   @override
   void initState() {
@@ -48,6 +64,10 @@ class _UserFilteredPageNavigationState
         });
       }
 
+      if (widget.selectedBrand != null) {
+        await _resolveBrandSlug(widget.selectedBrand!);
+      }
+
       final data = await WishlistService.getWishlist();
       
       if (mounted) setState(() { _itemsFav = data.map((item) => item['product_uuid'] as String).toList(); });
@@ -64,10 +84,29 @@ class _UserFilteredPageNavigationState
     }
   }
 
+  Future<void> _resolveBrandSlug(String brandUuid) async {
+    try {
+      final brands = await BrandService.getBrands();
+      final match = brands.firstWhere(
+        (b) => b['uuid'] == brandUuid,
+        orElse: () => <String, dynamic>{},
+      );
+      if (mounted && match.isNotEmpty) {
+        setState(() => _activeBrandSlug = match['slug'] as String?);
+      }
+    } catch (_) {}
+  }
+  
+  void _sortProducts(String order) {
+    setState(() {
+      _sortOrder = order;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4FF),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         elevation: 0,
@@ -109,7 +148,7 @@ class _UserFilteredPageNavigationState
                 decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12)),
-                child: Text('${_allProducts.length} бүтээгдэхүүн',
+                child: Text('${_displayProducts.length} бүтээгдэхүүн',
                     style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -125,7 +164,16 @@ class _UserFilteredPageNavigationState
           Container(
             color: Colors.white,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: const UserBrandsToProduct(horizontal: true),
+            child: UserBrandsToProduct(
+              horizontal: true,
+              onBrandSelected: (slug) {
+                setState(() {
+                  _activeBrandSlug =
+                      _activeBrandSlug == slug ? null : slug;
+                });
+              },
+              showSelectedBrand: widget.selectedBrand
+            ),
           ),
           // ── Filter pills ─────────────────────────────────
           Container(
@@ -139,9 +187,9 @@ class _UserFilteredPageNavigationState
                 const SizedBox(width: 8),
                 _pill(Icons.bolt_rounded, 'Шинэ'),
                 const SizedBox(width: 8),
-                _pill(Icons.arrow_upward_rounded, 'Үнэ'),
+                _pill(Icons.arrow_upward_rounded, 'Үнэ', onTap: () => _sortProducts('asc')),
                 const SizedBox(width: 8),
-                _pill(Icons.arrow_downward_rounded, 'Үнэ'),
+                _pill(Icons.arrow_downward_rounded, 'Үнэ', onTap: () => _sortProducts('desc')),
               ]),
             ),
           ),
@@ -152,7 +200,7 @@ class _UserFilteredPageNavigationState
                 ? const Center(
                     child: CircularProgressIndicator(
                         color: Color(0xFF2563EB), strokeWidth: 2.5))
-                : _allProducts.isEmpty
+                : _displayProducts.isEmpty
                     ? _buildEmptyState()
                     : GridView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -162,11 +210,15 @@ class _UserFilteredPageNavigationState
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
                         ),
-                        itemCount: _allProducts.length,
-                        itemBuilder: (_, i) => UserProductBriefDescriptionTile(
-                          productData: _allProducts[i],
-                          categoryName: widget.categoryName,
-                        ),
+                        itemCount: _displayProducts.length,
+                        itemBuilder: (_, i) {
+                          final product = _displayProducts[i];
+                          return UserProductBriefDescriptionTile(
+                            key: ValueKey(product['uuid'] ?? i),
+                            productData: product,
+                            categoryName: widget.categoryName,
+                          );
+                        },
                       ),
           ),
         ],
@@ -174,23 +226,26 @@ class _UserFilteredPageNavigationState
     );
   }
 
-  Widget _pill(IconData icon, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+  Widget _pill(IconData icon, String label, {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 14, color: const Color(0xFF64748B)),
+          const SizedBox(width: 5),
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF475569))),
+        ]),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 14, color: const Color(0xFF64748B)),
-        const SizedBox(width: 5),
-        Text(label,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF475569))),
-      ]),
     );
   }
 
