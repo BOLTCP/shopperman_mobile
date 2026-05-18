@@ -190,7 +190,7 @@ class _HomePageState extends State<HomePage> {
           boxShadow: [BoxShadow(color: Color(0x15000000), blurRadius: 16, offset: Offset(0, -2))],
         ),
         child: BottomNavigationBar(
-          backgroundColor: Colors.white,
+          backgroundColor: Theme.of(context).cardColor,
           selectedItemColor: const Color(0xFF2563EB),
           unselectedItemColor: const Color(0xFF94A3B8),
           selectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 11),
@@ -202,9 +202,15 @@ class _HomePageState extends State<HomePage> {
           onTap: _onItemTapped,
           type: BottomNavigationBarType.fixed,
           items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Нүүр'),
-            BottomNavigationBarItem(icon: Icon(Icons.shopping_basket_rounded), label: 'Дэлгүүр хэсэх'),
-            BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Бүртгэл'),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_rounded), 
+              label: 'Нүүр'),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.shopping_basket_rounded), 
+              label: 'Дэлгүүр хэсэх'),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_rounded), 
+              label: 'Бүртгэл'),
           ],
         ),
       ),

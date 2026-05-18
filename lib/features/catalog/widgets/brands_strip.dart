@@ -151,10 +151,10 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                   const SizedBox(height: 5),
                   Text(
                     brand['brand_name'] ?? '',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w500,
-                        color: Color(0xFF475569)),
+                        color: Theme.of(context).textTheme.bodySmall?.color),
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -176,7 +176,7 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
+            crossAxisCount: 4,
             childAspectRatio: 0.85,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
@@ -191,7 +191,7 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
               },
               child: Container(
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFFEFF6FF) : Colors.white,
+                  color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(14),
                   border: isSelected
                       ? Border.all(color: const Color(0xFF2563EB), width: 1.5)
@@ -230,10 +230,10 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Text(
                       brand['brand_name'] ?? 'Нэр байхгүй',
-                      style: const TextStyle(
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Color(0xFF1E293B)),
+                          color: Theme.of(context).textTheme.labelMedium?.color),
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -253,7 +253,7 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                 Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text(
-                    'Ангилалууд',
+                    '${_brands.where((brand) => brand['uuid'] == selectedBrand).first['brand_name']} брэндийн ангилалууд:',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
@@ -263,10 +263,8 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                 ),
                 SizedBox(
                   height: 200,
-                  child: ListView.separated(
-                  itemCount: _brandsCats.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFE2E8F0)),
-                  itemBuilder: (_, index) {
+                  child: ListView(
+                  children: List.generate(_brandsCats.length, (index) { 
                     final iconMeta = getCategoryIcon(_brandsCats[index]['categories']['slug']);
 
                     final cat = _brandsCats[index];
@@ -284,7 +282,6 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                           },
                         );
                       },
-                      dense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                       leading: Container(
                         width: 36,
@@ -304,7 +301,7 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                         ),
                       ),
                     );
-                  },
+                  }),
                 ),
                 ),
               ],

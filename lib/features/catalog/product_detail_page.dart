@@ -48,7 +48,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   late final String? _brandName;
   late final String? _brandLogo;
   late final String? _sku;
-  late final String? _categoryName;
   late final String? _categoryPath;
   late final Map<String, dynamic> _specs;
   late final int stock;
@@ -67,7 +66,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     _brandName = brands?['brand_name'] as String?;
     _brandLogo = brands?['logo_url'] as String?;
     _sku = _p['sku'] as String?;
-    _categoryName = _p['category_path_string'] as String?;
     _categoryPath = _p['category_path_string'] as String?;
     _specs = (_p['specs'] as Map<String, dynamic>?) ?? {};
     productIsFavoutire = _itemsFav.contains(_p['uuid'] as String?);
@@ -1341,7 +1339,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   Widget _buildFloaterBar() {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.12),

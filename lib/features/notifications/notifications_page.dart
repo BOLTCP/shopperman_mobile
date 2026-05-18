@@ -189,9 +189,9 @@ class _PaymentTabState extends State<_PaymentTab> {
         children: [
           const SizedBox(height: 16),
           if (widget.items.isNotEmpty) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(left: 2, bottom: 8),
-              child: Text('Төлбөрийн мэдэгдлүүд', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+              child: Text('Төлбөрийн мэдэгдлүүд', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.titleLarge?.color)),
             ),
             ...widget.items.map((n) => _NotifCard(n: n, onTap: () => widget.onMarkRead(n['uuid'] as String))),
           ] else
@@ -307,7 +307,7 @@ class _DeliveryTabState extends State<_DeliveryTab> {
           if (_loading)
             Container(
               height: 80,
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+              decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16)),
               child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB))),
             )
           else if (active.isEmpty)
@@ -537,7 +537,7 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
     if (diff.inMinutes < 60) return '${diff.inMinutes} минут өмнө';
     if (diff.inHours < 24) return '${diff.inHours} цаг өмнө';
     if (diff.inDays == 1) return 'Өчигдөр';
-    if (diff.inDays < 7) return '${diff.inDays} өдөр өмнө';
+    if (diff.inDays < 7) return '${diff.inDays} өдрийн өмнө';
     if (diff.inDays < 30) return '${diff.inDays ~/ 7} долоо хоног өмнө';
     return '${diff.inDays ~/ 30} сар өмнө';
   }

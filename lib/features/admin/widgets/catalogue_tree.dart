@@ -212,7 +212,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
     final double iconSize   = depth == 0 ? 21 : (depth == 1 ? 16 : 13);
     final double fontSize   = depth == 0 ? 14 : (depth == 1 ? 13 : 12);
     final FontWeight fontWeight = depth == 0 ? FontWeight.w700 : FontWeight.w500;
-    final double leftPad = depth == 0 ? 14 : 14.0 + depth * 22.0;
+    final double leftPad = depth == 0 ? 14 : 14.0 + depth * 18.0;
 
     final nodeRow = GestureDetector(
       onTap: () async {
@@ -251,7 +251,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
                 style: TextStyle(
                   fontWeight: fontWeight,
                   fontSize: fontSize,
-                  color: const Color(0xFF1E293B),
+                  color: Theme.of(context).textTheme.bodyMedium?.color,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -274,7 +274,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
                   width: 28,
                   height: 28,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFEFF6FF),
+                    color: Theme.of(context).cardColor,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Icon(
@@ -309,7 +309,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (depth == 0)
-                  const Divider(height: 1, thickness: 1, color: Color(0xFFEFF3FF)),
+                  Divider(height: 1, thickness: 1, color: Theme.of(context).cardColor),
                 ...node.children.map((child) => _buildTreeNode(child, depth: depth + 1)),
                 if (depth == 0) const SizedBox(height: 6),
               ],
@@ -321,11 +321,16 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
       return Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: Theme.of(context).dividerColor,
+            width: 1,
+          ),
+          shape: BoxShape.rectangle,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
+              color: Theme.of(context).shadowColor,
               blurRadius: 12,
               offset: const Offset(0, 3),
             ),
@@ -382,19 +387,19 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xFFF0F4FF),
+      color: Theme.of(context).cardColor,
       child: Column(
         children: [
           // ── Search bar ──────────────────────────────────
           Container(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: TextField(
               controller: _searchController,
-              style: const TextStyle(fontSize: 14, color: Color(0xFF1E293B)),
+              style: TextStyle(fontSize: 14, color: Theme.of(context).textTheme.labelMedium?.color),
               decoration: InputDecoration(
                 hintText: 'Ангилал хайх...',
-                hintStyle: TextStyle(color: Colors.grey[400], fontSize: 14),
+                hintStyle: TextStyle(color: Theme.of(context).textTheme.labelMedium?.color, fontSize: 14),
                 prefixIcon: Icon(Icons.search_rounded, color: Colors.grey[400], size: 20),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
@@ -406,7 +411,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
                       )
                     : null,
                 filled: true,
-                fillColor: const Color(0xFFF8FAFF),
+                fillColor: Theme.of(context).cardColor,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),

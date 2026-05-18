@@ -34,12 +34,10 @@ class CategoryService {
 
   static Future<List<Map<String, dynamic>>> getCategories() async {
     try {
-      print('hre');
       final response = await Supabase.instance.client
           .from('categories')
           .select('uuid, cat_name, path, path_string, icon_url, level, slug')
           .order('created_at', ascending: false);
-      print(response);
       return response;
     } catch (e) {
       print('Error fetching categories: $e');

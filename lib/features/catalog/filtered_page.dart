@@ -162,8 +162,8 @@ class _UserFilteredPageNavigationState
         children: [
           // ── Brand strip ──────────────────────────────────
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            color: Theme.of(context).cardColor,
+            padding: const EdgeInsets.fromLTRB(16, 0, 10, 6),
             child: UserBrandsToProduct(
               horizontal: true,
               onBrandSelected: (slug) {
@@ -176,10 +176,11 @@ class _UserFilteredPageNavigationState
             ),
           ),
           // ── Filter pills ─────────────────────────────────
+          Divider(height: 2, color: Theme.of(context).dividerColor),
           Container(
             width: double.infinity,
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            color: Theme.of(context).cardColor,
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
