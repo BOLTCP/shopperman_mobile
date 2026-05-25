@@ -491,7 +491,7 @@ class _DashboardPageState extends State<_DashboardPage> {
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          childAspectRatio: 0.60,
+                          childAspectRatio: 0.80,
                           crossAxisSpacing: 12,
                           mainAxisSpacing: 12,
                         ),
@@ -499,7 +499,7 @@ class _DashboardPageState extends State<_DashboardPage> {
                         itemBuilder: (_, index) => 
                           UserProductBriefDescriptionTile(
                             productData: _products[index],
-                            categoryName: _availableCategories.firstWhere((cat) => cat['path'] == _products[index]['category_path_string'])['name'],
+                            categoryName: _availableCategories.firstWhere((cat) => cat['path'] == _products[index]['category_path_string'], orElse: () => const <String, String>{})['name'],
                           ),
                       ),
           ),

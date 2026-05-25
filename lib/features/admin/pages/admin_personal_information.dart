@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
@@ -109,6 +110,7 @@ class _AdminPersonalInformationState extends State<AdminPersonalInformation> {
 
   Future<void> _showImagePickerDialog() async {
     try {
+      if (!kIsWeb) {
       final cameraStatus = await Permission.camera.status;
       final storageStatus = await Permission.photos.status;
 
@@ -174,6 +176,7 @@ class _AdminPersonalInformationState extends State<AdminPersonalInformation> {
           );
           return;
         }
+      }
       }
 
       if (!mounted) return;

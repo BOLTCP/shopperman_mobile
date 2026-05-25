@@ -42,6 +42,7 @@ class _UserProductBriefDescriptionTileState
     final prefs = await SharedPreferences.getInstance();
     final productUuids = prefs.getStringList('productUuid') ?? [];
 
+    if (!mounted) return;
     setState(() {
       productName = product['name'] as String?;
       final rawImages = product['images_url'];
@@ -119,8 +120,15 @@ class _UserProductBriefDescriptionTileState
                       borderRadius:
                           const BorderRadius.vertical(top: Radius.circular(14)),
                       child: imageUrl != null && imageUrl!.isNotEmpty
-                          ? Image.network(imageUrl!, fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _placeholder())
+                          ? Image.network(
+                              imageUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) => _placeholder(),
+                              loadingBuilder: (context, child, loadingProgress) {
+                                if (loadingProgress == null) return child;
+                                return _placeholder();
+                              },
+                            )
                           : _placeholder(),
                     ),
                     ClipRRect(
@@ -158,9 +166,10 @@ class _UserProductBriefDescriptionTileState
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.network(brandLogoUrl!,
+                            child: Image.network(
+                                brandLogoUrl!,
                                 fit: BoxFit.contain,
-                                errorBuilder: (_, _, _) => Icon(
+                                errorBuilder: (context, error, stackTrace) => Icon(
                                     Icons.storefront_outlined,
                                     size: 16,
                                     color: Colors.grey[400])),
@@ -267,7 +276,7 @@ class _UserProductBriefDescriptionTileState
                   padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    spacing: 4.0,
                     children: [
                       Text(
                         productName ?? 'Нэр байхгүй',
@@ -276,7 +285,6 @@ class _UserProductBriefDescriptionTileState
                             fontSize: 10,
                             color: Theme.of(context).colorScheme.onSurface,
                             height: 1.3),
-                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(

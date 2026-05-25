@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image/image.dart' as img;
@@ -36,7 +36,6 @@ class _PersonalInformationState extends State<PersonalInformation> {
         .select()
         .eq('uuid', widget.userUuid)
         .maybeSingle();
-      print(data);
       
       if (!mounted) return;
       
@@ -112,6 +111,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
 
   Future<void> _showImagePickerDialog() async {
     try {
+      if (!kIsWeb) {
       final cameraStatus = await Permission.camera.status;
       final storageStatus = await Permission.photos.status;
 
@@ -178,6 +178,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
           return;
         }
       }
+      }
 
       if (!mounted) return;
       showDialog(
@@ -201,8 +202,8 @@ class _PersonalInformationState extends State<PersonalInformation> {
                 title: const Text('Камер', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                 onTap: () async {
                   Navigator.pop(context);
-                  final XFile? image = await _imagePicker.pickImage(source: ImageSource.camera, imageQuality: 85);
-                  if (image != null) await _compressAndUploadImage(File(image.path));
+                  final XFile? image = await _imagePicker.pickImage(source: ImageSource.camera);
+                  if (image != null) await _compressAndUploadImage(image);
                 },
               ),
               const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -212,8 +213,8 @@ class _PersonalInformationState extends State<PersonalInformation> {
                 title: const Text('Галерей', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                 onTap: () async {
                   Navigator.pop(context);
-                  final XFile? image = await _imagePicker.pickImage(source: ImageSource.gallery, imageQuality: 85);
-                  if (image != null) await _compressAndUploadImage(File(image.path));
+                  final XFile? image = await _imagePicker.pickImage(source: ImageSource.gallery);
+                  if (image != null) await _compressAndUploadImage(image);
                 },
               ),
             ],
@@ -225,7 +226,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
     }
   }
 
-  Future<void> _compressAndUploadImage(File imageFile) async {
+  Future<void> _compressAndUploadImage(XFile imageFile) async {
     try {
       final bytes = await imageFile.readAsBytes();
       final image = img.decodeImage(bytes);
@@ -239,9 +240,8 @@ class _PersonalInformationState extends State<PersonalInformation> {
       );
       
       final compressedBytes = img.encodeJpg(resized, quality: 85);
-      final compressedFile = File(imageFile.path)..writeAsBytesSync(compressedBytes);
       
-      await _savePfp(compressedFile);
+      await _savePfp(Uint8List.fromList(compressedBytes));
       
       await _fetchPfp();
       
@@ -251,16 +251,16 @@ class _PersonalInformationState extends State<PersonalInformation> {
     }
   }
 
-  Future<void> _savePfp(File imageFile) async {
+  Future<void> _savePfp(Uint8List bytes) async {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) return;
 
     await Supabase.instance.client.storage
     .from('avatars') 
-    .upload(
+    .uploadBinary(
       '${user.id}/profile.jpg', 
-      imageFile,
-      fileOptions: const FileOptions(cacheControl: '3600', upsert: true),
+      bytes,
+      fileOptions: const FileOptions(cacheControl: '3600', upsert: true, contentType: 'image/jpeg'),
     );
   }
 

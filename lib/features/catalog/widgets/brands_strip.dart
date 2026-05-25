@@ -253,7 +253,7 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                 Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text(
-                    '${_brands.where((brand) => brand['uuid'] == selectedBrand).first['brand_name']} брэндийн ангилалууд:',
+                    '${_brands.firstWhere((brand) => brand['uuid'] == selectedBrand, orElse: () => <String, dynamic>{})['brand_name'] ?? ''} брэндийн ангилалууд:',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
