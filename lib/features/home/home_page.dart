@@ -233,12 +233,12 @@ class _HomePageState extends State<HomePage> {
       );
     }
     return GridView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(8),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        childAspectRatio: 0.60,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+        childAspectRatio: 0.58,
+        crossAxisSpacing: 6,
+        mainAxisSpacing: 6,
       ),
       itemCount: _searchResults.length,
       itemBuilder: (_, i) => UserProductBriefDescriptionTile(productData: _searchResults[i]),
@@ -477,8 +477,8 @@ class _DashboardPageState extends State<_DashboardPage> {
     final subtitle = banner['subtitle'] as String;
 
     return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      height: 76,
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      height: 68,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
@@ -619,7 +619,7 @@ class _DashboardPageState extends State<_DashboardPage> {
       shadowColor = const Color(0xFF1E293B);
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       child: GestureDetector(
         onTap: () => setState(() => _walletExpanded = !_walletExpanded),
         child: AnimatedContainer(
@@ -899,23 +899,28 @@ class _DashboardPageState extends State<_DashboardPage> {
                                 },
                               );
                             },
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.all(8.0),
-                                  child: Text(
-                                    'Бүгдийг үзэх',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: Theme.of(context).colorScheme.primary,
+                            child: InkWell(
+                              onHover: (_) {
+                                debugPrint('object');
+                              },
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.all(8.0),
+                                    child: Text(
+                                      'Бүгдийг үзэх',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: Theme.of(context).colorScheme.primary,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),

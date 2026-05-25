@@ -164,7 +164,7 @@ class _UserFilteredPageNavigationState
           // ── Brand strip ──────────────────────────────────
           Container(
             color: Theme.of(context).cardColor,
-            padding: const EdgeInsets.fromLTRB(16, 0, 10, 6),
+            padding: const EdgeInsets.fromLTRB(12, 0, 8, 4),
             child: UserBrandsToProduct(
               horizontal: true,
               onBrandSelected: (slug) {
@@ -181,16 +181,16 @@ class _UserFilteredPageNavigationState
           Container(
             width: double.infinity,
             color: Theme.of(context).cardColor,
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
                 _pill(Icons.tune_rounded, 'Шүүлтүүр'),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 _pill(Icons.bolt_rounded, 'Шинэ'),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 _pill(Icons.arrow_upward_rounded, 'Үнэ', onTap: () => _sortProducts('asc')),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 _pill(Icons.arrow_downward_rounded, 'Үнэ', onTap: () => _sortProducts('desc')),
               ]),
             ),
@@ -205,12 +205,12 @@ class _UserFilteredPageNavigationState
                 : _displayProducts.isEmpty
                     ? _buildEmptyState()
                     : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
-                          childAspectRatio: 0.60,
-                          mainAxisSpacing: 12,
-                          crossAxisSpacing: 12,
+                          childAspectRatio: 0.58,
+                          mainAxisSpacing: 6,
+                          crossAxisSpacing: 6,
                         ),
                         itemCount: _displayProducts.length,
                         itemBuilder: (_, i) {
@@ -232,7 +232,7 @@ class _UserFilteredPageNavigationState
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(20),

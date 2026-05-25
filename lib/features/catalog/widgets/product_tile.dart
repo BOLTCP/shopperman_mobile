@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shopperman_mobile/services/guest_service.dart';
 import 'package:shopperman_mobile/services/product_service.dart';
+import 'package:palette_generator/palette_generator.dart';
 
 class UserProductBriefDescriptionTile extends StatefulWidget {
   final Map<String, dynamic>? productData;
@@ -26,6 +27,11 @@ class _UserProductBriefDescriptionTileState
   int discountPercentage = 0;
   bool isFavourited = false;
   String? brandLogoUrl;
+  String? sku;
+  int? stockQuantity;
+  String? description;
+  String? brandName;
+  Color dominantColor = const Color(0xFFF5F5F5);
 
   @override
   void initState() {
@@ -55,8 +61,36 @@ class _UserProductBriefDescriptionTileState
           ? ((bp - dp) / bp * 100).round()
           : 0;
       brandLogoUrl = brands?['logo_url'] as String?;
+      brandName = brands?['name'] as String?;
+      sku = product['sku'] as String?;
+      stockQuantity = (product['stock_quantity'] as num?)?.toInt();
+      description = product['description'] as String?;
       isFavourited = productUuids.contains(product['uuid']);
     });
+    
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
+      await _extractDominantColor(imageUrl!);
+    }
+  }
+
+  Future<void> _extractDominantColor(String imageUrl) async {
+    try {
+      final PaletteGenerator paletteGenerator = await PaletteGenerator.fromImageProvider(
+        NetworkImage(imageUrl),
+      );
+      if (mounted && paletteGenerator.colors.isNotEmpty) {
+        setState(() {
+          dominantColor = paletteGenerator.dominantColor?.color ?? Colors.grey[300]!;
+        });
+      }
+    } catch (e) {
+      // Fallback to a neutral color if extraction fails
+      if (mounted) {
+        setState(() {
+          dominantColor = Colors.grey[300]!;
+        });
+      }
+    }
   }
 
 
@@ -82,6 +116,31 @@ class _UserProductBriefDescriptionTileState
   Widget build(BuildContext context) {
     final bool hasDiscount = discountPrice != null && discountPercentage > 0;
     final bool showBothPrices = discountPrice != null;
+    double screenWidth = 0.0;
+    try {
+      final mediaQueryData = MediaQuery.of(context);
+      screenWidth = mediaQueryData.size.width;
+    } catch (e) {
+      screenWidth = 390.0;
+    }
+    
+    final isSmallScreen = screenWidth <= 380; 
+    final isLargeScreen = screenWidth >= 414; 
+    // Responsive scaling factors
+    final brandLogoSize = isSmallScreen ? 28.0 : (isLargeScreen ? 36.0 : 34.0);
+    final brandIconSize = isSmallScreen ? 14.0 : 16.0;
+    final discountBadgeFontSize = isSmallScreen ? 9.0 : 11.0;
+    final discountBannerFontSize = isSmallScreen ? 8.0 : 10.0;
+    final productNameFontSize = isSmallScreen ? 9.0 : 12.0;
+    final categoryNameFontSize = isSmallScreen ? 7.0 : 8.0;
+    final priceFontSize = isSmallScreen ? 11.0 : 12.0;
+    final oldPriceFontSize = isSmallScreen ? 9.0 : 12.0;
+    final actionIconSize = isSmallScreen ? 12.0 : 24.0;
+    
+    // Responsive positioning
+    final brandLogoOffset = isSmallScreen ? 5.0 : 7.0;
+    final discountBadgeOffset = isSmallScreen ? 6.0 : 8.0;
+    final discountBannerPadding = isSmallScreen ? 3.0 : 5.0;
 
     return Material(
       color: Colors.transparent,
@@ -120,17 +179,20 @@ class _UserProductBriefDescriptionTileState
                     ClipRRect(
                       borderRadius:
                           const BorderRadius.vertical(top: Radius.circular(14)),
-                      child: imageUrl != null && imageUrl!.isNotEmpty
-                          ? Image.network(
-                              imageUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => _placeholder(),
-                              loadingBuilder: (context, child, loadingProgress) {
-                                if (loadingProgress == null) return child;
-                                return _placeholder();
-                              },
-                            )
-                          : _placeholder(),
+                      child: Container(
+                        color: dominantColor,
+                        child: imageUrl != null && imageUrl!.isNotEmpty
+                            ? Image.network(
+                                imageUrl!,
+                                fit: BoxFit.contain,
+                                errorBuilder: (context, error, stackTrace) => _placeholder(),
+                                loadingBuilder: (context, child, loadingProgress) {
+                                  if (loadingProgress == null) return child;
+                                  return _placeholder();
+                                },
+                              )
+                            : _placeholder(),
+                      ),
                     ),
                     ClipRRect(
                       borderRadius:
@@ -151,11 +213,11 @@ class _UserProductBriefDescriptionTileState
                     ),
                     if (brandLogoUrl != null && brandLogoUrl!.isNotEmpty)
                       Positioned(
-                        top: 7,
-                        left: 7,
+                        top: brandLogoOffset,
+                        left: brandLogoOffset,
                         child: Container(
-                          width: 34,
-                          height: 34,
+                          width: brandLogoSize,
+                          height: brandLogoSize,
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(8),
@@ -172,26 +234,27 @@ class _UserProductBriefDescriptionTileState
                                 fit: BoxFit.contain,
                                 errorBuilder: (context, error, stackTrace) => Icon(
                                     Icons.storefront_outlined,
-                                    size: 16,
+                                    size: brandIconSize,
                                     color: Colors.grey[400])),
                           ),
                         ),
                       ),
                     if (hasDiscount)
                       Positioned(
-                        top: 8,
-                        right: 8,
+                        top: discountBadgeOffset,
+                        right: discountBadgeOffset,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 4),
+                          padding: EdgeInsets.symmetric(
+                              horizontal: isSmallScreen ? 6 : 8, 
+                              vertical: isSmallScreen ? 3 : 4),
                           decoration: BoxDecoration(
                               color: const Color(0xFFEF4444),
                               borderRadius: BorderRadius.circular(8)),
                           child: Text('-$discountPercentage%',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w800,
-                                  fontSize: 11)),
+                                  fontSize: discountBadgeFontSize)),
                         ),
                       ),
                     if (hasDiscount)
@@ -201,12 +264,12 @@ class _UserProductBriefDescriptionTileState
                         right: 0,
                         child: Container(
                           color: const Color(0xFFEF4444),
-                          padding: const EdgeInsets.symmetric(vertical: 5),
-                          child: const Text('Хямдрал идэвхтэй',
+                          padding: EdgeInsets.symmetric(vertical: discountBannerPadding),
+                          child: Text('Хямдрал идэвхтэй',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 10,
+                                  fontSize: discountBannerFontSize,
                                   fontWeight: FontWeight.w700,
                                   letterSpacing: 0.3)),
                         ),
@@ -215,7 +278,7 @@ class _UserProductBriefDescriptionTileState
                 ),
               ),
               SizedBox(
-                height: 38,
+                height: 32,
                 child: Row(
                   children: [
                     Expanded(
@@ -229,10 +292,10 @@ class _UserProductBriefDescriptionTileState
                             ),
                           ),
                           alignment: Alignment.center,
-                          child: const Icon(
+                          child: Icon(
                             Icons.content_copy_rounded,
-                            size: 15,
-                            color: Color(0xFF64748B),
+                            size: actionIconSize,
+                            color: const Color(0xFF64748B),
                           ),
                         ),
                       ),
@@ -259,7 +322,7 @@ class _UserProductBriefDescriptionTileState
                             isFavourited
                                 ? Icons.favorite_rounded
                                 : Icons.favorite_border_rounded,
-                            size: 15,
+                            size: actionIconSize,
                             color: isFavourited
                                 ? const Color(0xFFEF4444)
                                 : const Color(0xFF64748B),
@@ -271,61 +334,99 @@ class _UserProductBriefDescriptionTileState
                 ),
               ),
               // ── Info ───────────────────────────────────
-              Expanded(
-                flex: 5,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4.0,
-                    children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2.0,
+                  children: [
+                    Text(
+                      productName ?? 'Нэр байхгүй',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: productNameFontSize,
+                          color: Theme.of(context).colorScheme.onSurface,
+                          height: 1.3),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (brandName != null && brandName!.isNotEmpty)
                       Text(
-                        productName ?? 'Нэр байхгүй',
+                        brandName!,
                         style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 10,
-                            color: Theme.of(context).colorScheme.onSurface,
-                            height: 1.3),
+                            fontSize: categoryNameFontSize,
+                            color: Colors.grey[600],
+                            fontWeight: FontWeight.w500),
                         overflow: TextOverflow.ellipsis,
                       ),
-                      Text(
-                        widget.categoryName ?? 'Ангилалгүй',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 8,
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                            height: 1.3),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    if (stockQuantity != null)
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          if (showBothPrices) ...[
-                            Text(_formatPrice(discountPrice!),
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 12,
-                                    color: Color(0xFFEF4444))),
-                            const SizedBox(width: 5),
-                            Text(_formatPrice(basePrice ?? 0),
+                          if (sku != null && sku!.isNotEmpty)
+                          Text(
+                            'SKU: $sku',
+                            style: TextStyle(
+                                fontSize: categoryNameFontSize,
+                                color: Colors.grey[500],
+                                fontWeight: FontWeight.w400),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Row(
+                            children: [
+                              Icon(
+                                stockQuantity! > 0 ? Icons.inventory_2_outlined : Icons.inventory,
+                                size: categoryNameFontSize + 2,
+                                color: stockQuantity! > 0 ? Colors.green : Colors.red,
+                              ),
+                              const SizedBox(width: 3),
+                              Text(
+                                stockQuantity! > 0 ? 'Агуулахад ($stockQuantity)' : 'Дууссан',
                                 style: TextStyle(
-                                    fontSize: 10,
-                                    color: Colors.grey[500],
-                                    decoration: TextDecoration.lineThrough,
-                                    decorationColor: Colors.grey[500])),
-                          ] else ...[
-                            Text(_formatPrice(basePrice ?? 0),
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 12,
-                                    color: Theme.of(context).colorScheme.onSurface)),
-                          ],
+                                    fontSize: categoryNameFontSize,
+                                    color: stockQuantity! > 0 ? Colors.green : Colors.red,
+                                    fontWeight: FontWeight.w500),
+                              ),
+                            ],
+                          )
                         ],
                       ),
-                    ],
-                  ),
+                    if (description != null && description!.isNotEmpty)
+                      Text(
+                        description!,
+                        style: TextStyle(
+                            fontSize: categoryNameFontSize,
+                            color: Colors.grey[600],
+                            height: 1.2),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
+                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        if (showBothPrices) ...[
+                          Text(_formatPrice(discountPrice!),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: priceFontSize,
+                                  color: Color(0xFFEF4444))),
+                          const SizedBox(width: 5),
+                          Text(_formatPrice(basePrice ?? 0),
+                              style: TextStyle(
+                                  fontSize: oldPriceFontSize,
+                                  color: Colors.grey[500],
+                                  decoration: TextDecoration.lineThrough,
+                                  decorationColor: Colors.grey[500])),
+                        ] else ...[
+                          Text(_formatPrice(basePrice ?? 0),
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: priceFontSize,
+                                  color: Theme.of(context).colorScheme.onSurface)),
+                        ],
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ],
