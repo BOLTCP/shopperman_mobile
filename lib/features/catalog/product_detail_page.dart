@@ -151,7 +151,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       return;
     }
     final products =
-        await ProductService.getProductsByCategoryPath(_categoryPath);
+        await ProductService.getProductsByCategoryPath(_categoryPath, '');
     if (mounted) {
       setState(() {
         _related = products

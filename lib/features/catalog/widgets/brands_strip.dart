@@ -8,8 +8,10 @@ import 'package:shopperman_mobile/shared/utils/category_icon_delegator.dart';
 class UserBrandsToProduct extends StatefulWidget {
   final bool horizontal;
   final void Function(String? slug)? onBrandSelected;
+  final void Function(String? uuid)? onBrandUuidSelected;
   final String? showSelectedBrand;
-  const UserBrandsToProduct({super.key, this.horizontal = false, this.onBrandSelected, this.showSelectedBrand});
+  final List<String>? brandsSpecificity;
+  const UserBrandsToProduct({super.key, this.horizontal = false, this.onBrandSelected, this.onBrandUuidSelected, this.showSelectedBrand, this.brandsSpecificity});
 
   @override
   State<UserBrandsToProduct> createState() => _UserBrandsToProductState();
@@ -32,7 +34,12 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
     setState(() => _isLoading = true);
     try {
       final brands = await BrandService.getBrands();
-      if (mounted) setState(() { _brands = brands; _isLoading = false; });
+      if (widget.brandsSpecificity?.isNotEmpty == true) {
+        _brands = brands.where((brand) => widget.brandsSpecificity!.contains(brand['uuid'])).toList();
+      } else {
+        _brands = brands;
+      } 
+      if (mounted) setState(() { _isLoading = false; });
     } catch (e) {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -70,18 +77,12 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
     }
     if (_brands.isEmpty) {
       return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(18)),
-            child: const Icon(Icons.storefront_rounded,
-                size: 30, color: Color(0xFF93C5FD)),
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.max, 
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           const SizedBox(height: 12),
-          const Text('Брэнд олдсонгүй',
+          const Text('Брэндгүй',
               style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
@@ -105,14 +106,11 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
           final isSelected = selectedBrand == brand['uuid'];
           return GestureDetector(
             onTap: () {
-              setState(() {
-                if (selectedBrand == brand['uuid']) {
-                  selectedBrand = null;
-                } else {
-                  selectedBrand = brand['uuid'];
-                }
-              });
-              if (widget.onBrandSelected != null) {
+              final newUuid = selectedBrand == brand['uuid'] ? null : brand['uuid'];
+              setState(() => selectedBrand = newUuid);
+              if (widget.onBrandUuidSelected != null) {
+                widget.onBrandUuidSelected!(newUuid);
+              } else if (widget.onBrandSelected != null) {
                 final slug = brand['slug'] as String?;
                 widget.onBrandSelected!(slug);
               } else {

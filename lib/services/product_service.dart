@@ -1,12 +1,44 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProductService {
-  static Future<List<Map<String, dynamic>>> getProductsByCategoryPath(String categoryPath) async {
+  static Future<List<Map<String, dynamic>>> getProductsByCategoryPath(
+    String categoryPath,
+    String selectedBrand,
+    ) async {
     try {
       if (categoryPath.isEmpty) {
         return [];
       }
-      final response = await Supabase.instance.client
+      if (selectedBrand != '') {
+        final response = await Supabase.instance.client
+          .from('products')
+          .select('''
+            uuid,
+            name,
+            slug,
+            brand_uuid,
+            category_path,
+            base_price,
+            discount_price,
+            currency_text,
+            stock_quantity,
+            sku,
+            specs,
+            thumbnail_url,
+            images_url,
+            tags,
+            created_at,
+            updated_at,
+            brands(uuid, brand_name, logo_url),
+            category_path_string
+          ''')
+          .eq('category_path_string', categoryPath)
+          .eq('brand_uuid', selectedBrand)
+          .order('created_at', ascending: false);
+          
+        return response;
+      } else {
+        final response = await Supabase.instance.client
           .from('products')
           .select('''
             uuid,
@@ -30,9 +62,10 @@ class ProductService {
           ''')
           .eq('category_path_string', categoryPath)
           .order('created_at', ascending: false);
-
-
-      return response;
+          
+        return response;
+      }
+      
     } catch (e) {
       print('Error fetching products by category path: $e');
       return [];
@@ -217,7 +250,7 @@ class ProductService {
 
   static Future<List<Map<String, dynamic>>> getHomeProducts({
     List<String>? categoryFilters,
-    bool onSaleOnly = false,
+    bool? onSaleOnly,
   }) async {
     try {
       var query = Supabase.instance.client
@@ -247,11 +280,11 @@ class ProductService {
         query = query.inFilter('category_path_string', categoryFilters);
       }
 
-      if (onSaleOnly) {
+      if (onSaleOnly == true) {
         query = query.not('discount_price', 'is', null);
       }
 
-      final response = await query.order('created_at', ascending: false).limit(20);
+      final response = await query.order('created_at', ascending: false);
       return response;
     } catch (e) {
       print('Error fetching home products: $e');

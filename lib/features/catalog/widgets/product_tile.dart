@@ -9,7 +9,8 @@ import 'package:shopperman_mobile/services/product_service.dart';
 class UserProductBriefDescriptionTile extends StatefulWidget {
   final Map<String, dynamic>? productData;
   final String? categoryName;
-  const UserProductBriefDescriptionTile({super.key, this.productData, this.categoryName});
+  final bool? onSaleOnly;
+  const UserProductBriefDescriptionTile({super.key, this.productData, this.categoryName, this.onSaleOnly});
 
   @override
   State<UserProductBriefDescriptionTile> createState() =>

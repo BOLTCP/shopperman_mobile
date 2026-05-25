@@ -331,7 +331,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
           boxShadow: [
             BoxShadow(
               color: Theme.of(context).shadowColor,
-              blurRadius: 12,
+              blurRadius: 3,
               offset: const Offset(0, 3),
             ),
           ],

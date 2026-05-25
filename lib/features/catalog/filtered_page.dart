@@ -51,10 +51,11 @@ class _UserFilteredPageNavigationState
   }
 
   Future<void> _loadProducts() async {
+
     setState(() => _isLoading = true);
     try {
       final products = await ProductService.getProductsByCategoryPath(
-          widget.categoryPath ?? '');
+          widget.categoryPath ?? '', widget.selectedBrand ?? '');
       if (mounted) {
         setState(() {
           _allProducts

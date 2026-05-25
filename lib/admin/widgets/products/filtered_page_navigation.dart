@@ -31,7 +31,7 @@ class _FilteredPageNavigationState extends State<FilteredPageNavigation> {
     setState(() => _isLoading = true);
     try {
       final categoryPath = widget.categoryPath ?? '';
-      final products = await ProductService.getProductsByCategoryPath(categoryPath);
+      final products = await ProductService.getProductsByCategoryPath(categoryPath, '');
       setState(() {
         _allProducts.clear();
         _allProducts.addAll(products);
