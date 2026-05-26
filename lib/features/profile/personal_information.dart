@@ -305,7 +305,7 @@ class _PersonalInformationState extends State<PersonalInformation> {
         actions: [
           IconButton(
             icon: const Icon(Icons.settings_rounded, color: Colors.white, size: 20),
-            onPressed: () => context.push('/profile/settings'),
+            onPressed: () => context.push('/settings'),
           ),
           const SizedBox(width: 4),
         ],
@@ -508,39 +508,6 @@ class _PersonalInformationState extends State<PersonalInformation> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Row(children: [
-                    Container(
-                      width: 30, height: 30,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF7C3AED).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(Icons.bolt_rounded, size: 15, color: Color(0xFF7C3AED)),
-                    ),
-                    const SizedBox(width: 8),
-                    Text('Түргэн товч',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.bodyLarge?.color)),
-                  ]),
-                  const SizedBox(height: 12),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).cardColor,
-                      borderRadius: BorderRadius.circular(14),
-                      boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
-                    ),
-                    child: Column(
-                      children: [
-                        _actionTile(Icons.favorite_border_rounded, 'Хүслийн жагсаалт', 'Хадгалсан бараа',
-                            const Color(0xFFEC4899), isLast: false, onTap: () {}),
-                        _actionTile(Icons.receipt_long_rounded, 'Захиалгын түүх', 'Өмнөх захиалгууд',
-                            const Color(0xFF2563EB), isLast: false, onTap: () {}),
-                        _actionTile(Icons.payment_rounded, 'Төлбөрийн аргууд', 'Карт болон данс',
-                            const Color(0xFF22C55E), isLast: true, onTap: () {}),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 80),
                 ],
               ),
             ),

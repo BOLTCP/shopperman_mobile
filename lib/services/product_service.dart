@@ -29,7 +29,7 @@ class ProductService {
             tags,
             created_at,
             updated_at,
-            brands(uuid, brand_name, logo_url),
+            brands(uuid, brand_name, logo_url, slug),
             category_path_string
           ''')
           .eq('category_path_string', categoryPath)
@@ -57,7 +57,7 @@ class ProductService {
             tags,
             created_at,
             updated_at,
-            brands(uuid, brand_name, logo_url),
+            brands(uuid, brand_name, logo_url, slug),
             category_path_string
           ''')
           .eq('category_path_string', categoryPath)
@@ -69,6 +69,26 @@ class ProductService {
     } catch (e) {
       print('Error fetching products by category path: $e');
       return [];
+    }
+  }
+
+  static Future<String?> getProductsBrand(String brandUuid) async {
+    try {
+
+      if (brandUuid == '') {
+        final response = await Supabase.instance.client
+            .from('brands')
+            .select('log, slugo_url')
+            .eq('uuid', brandUuid)
+            .maybeSingle();
+
+        return response?['logo_url'] as String?;
+      }
+      return null;
+
+    } catch (e) {
+      print("Error occured while trying to fetch products brand, $e");
+      return null;
     }
   }
 
@@ -94,7 +114,7 @@ class ProductService {
             tags,
             created_at,
             updated_at,
-            brands(uuid, brand_name, logo_url)
+            brands(uuid, brand_name, logo_url, slug)
           ''')
           .eq('category_path', categoryPath)
           .order('created_at', ascending: false);
@@ -128,7 +148,7 @@ class ProductService {
             tags,
             created_at,
             updated_at,
-            brands(uuid, brand_name, logo_url)
+            brands(uuid, brand_name, logo_url, slug)
           ''')
           .filter('category_path', 'cs', categoryPath)
           .order('created_at', ascending: false);
@@ -161,7 +181,7 @@ class ProductService {
             tags,
             created_at,
             updated_at,
-            brands(uuid, brand_name, logo_url)
+            brands(uuid, brand_name, logo_url, slug)
           ''')
           .eq('uuid', uuid)
           .single();
@@ -198,7 +218,7 @@ class ProductService {
             tags,
             created_at,
             updated_at,
-            brands(uuid, brand_name, logo_url)
+            brands(uuid, brand_name, logo_url, slug)
           ''')
           .textSearch('search_vector', query, config: 'simple')
           .order('created_at', ascending: false);
@@ -235,7 +255,7 @@ class ProductService {
             tags,
             created_at,
             updated_at,
-            brands(uuid, brand_name, logo_url),
+            brands(uuid, brand_name, logo_url, slug),
             category_path_string
           ''')
           .contains('tags', [tag])
@@ -272,7 +292,7 @@ class ProductService {
             tags,
             created_at,
             updated_at,
-            brands(uuid, brand_name, logo_url),
+            brands(uuid, brand_name, logo_url, slug),
             category_path_string
           ''');
 

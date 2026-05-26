@@ -13,11 +13,15 @@ class WishlistPage extends StatefulWidget {
 class _WishlistPageState extends State<WishlistPage> {
   bool _loading = true;
   List<Map<String, dynamic>> _items = [];
+  Map<String, dynamic>? productData = {};
+  String? productCatName;
 
   @override
   void initState() {
     super.initState();
     _fetch();
+    if (productData != null) {
+    }
   } 
   
   Future<void> _fetch() async {
@@ -41,6 +45,7 @@ class _WishlistPageState extends State<WishlistPage> {
   }
 
   Future<void> _remove(String productUuid) async {
+    final messenger = ScaffoldMessenger.of(context);
     await WishlistService.removeFromWishlist(productUuid);
     if (mounted) {
       setState(() {
@@ -49,13 +54,14 @@ class _WishlistPageState extends State<WishlistPage> {
           return p?['uuid'] == productUuid;
         });
       });
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         const SnackBar(content: Text('Хүслийн жагсаалтаас хасагдлаа'), behavior: SnackBarBehavior.floating, backgroundColor: Color(0xFF1E293B), duration: Duration(seconds: 1)),
       );
     }
   }
 
   Future<void> _addToCart(Map<String, dynamic> product) async {
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await CartService.addToCart(
         productUuid: product['uuid'] as String,
@@ -66,13 +72,13 @@ class _WishlistPageState extends State<WishlistPage> {
         sku: product['sku'] as String?,
       );
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(content: Text('Сагсанд нэмэгдлээ'), behavior: SnackBarBehavior.floating, backgroundColor: Color(0xFF1E293B), duration: Duration(seconds: 1)),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text('Алдаа: $e'), behavior: SnackBarBehavior.floating, backgroundColor: const Color(0xFFEF4444)),
         );
       }
@@ -153,7 +159,13 @@ class _WishlistPageState extends State<WishlistPage> {
       ),
       onDismissed: (_) => _remove(productUuid),
       child: GestureDetector(
-        onTap: () => context.push('/product_detail', extra: {'productData': product}),
+        onTap: () {
+          context.push('/product_detail', 
+            extra: {'productData': product,
+                    'categoryName': 'Бизнесийн зөөврийн компьютер',
+                    }
+          );
+        },
         child: Container(
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(12),

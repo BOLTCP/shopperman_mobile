@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 class CategoryIconMeta {
   final IconData icon;
@@ -129,7 +130,7 @@ CategoryIconMeta getCategoryIcon(String nameOrSlug) {
       iconColor: Color(0xFF16A34A),
     );
   }
-  if (key.contains('womans')) {
+  if (key.contains('womens')) {
     return const CategoryIconMeta(
       icon: Icons.female_rounded,
       backgroundColor: Color.fromARGB(255, 62, 62, 62),

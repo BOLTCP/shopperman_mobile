@@ -134,9 +134,9 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                     ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
-                      child: brand['logo_url'] != null &&
-                              (brand['logo_url'] as String).isNotEmpty
-                          ? Image.network(brand['logo_url'],
+                      child: brand['slug'] != null &&
+                              (brand['slug'] as String).isNotEmpty
+                          ? Image.network('https://logos-api.apistemic.com/domain:${brand['slug']}.com?fallback=404',
                               fit: BoxFit.contain,
                               errorBuilder: (_, _, _) => const Icon(
                                   Icons.storefront_rounded,
@@ -167,145 +167,228 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
   }
 
   Widget _buildGrid() {
-    return Column(
-      children: [
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            childAspectRatio: 0.85,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 4,
+              childAspectRatio: 0.85,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+            ),
+            itemCount: _brands.length,
+            itemBuilder: (_, index) {
+              final brand = _brands[index];
+              final isSelected = selectedBrand == brand['uuid'];
+              return GestureDetector(
+                onTap: () {
+                  _onBrandSelected(brand['uuid']);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOut,
+                  decoration: BoxDecoration(
+                    color: isSelected ? const Color(0xFFEFF6FF) : Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(14),
+                    border: isSelected
+                        ? Border.all(color: const Color(0xFF2563EB), width: 1.5)
+                        : Border.all(color: Theme.of(context).dividerColor, width: 0.8),
+                    boxShadow: isSelected
+                        ? const [BoxShadow(color: Color(0x1A2563EB), blurRadius: 10, offset: Offset(0, 3))]
+                        : const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                          color: isSelected ? Colors.white : const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: isSelected ? const Color(0xFFBFDBFE) : const Color(0xFFE2E8F0),
+                          )),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: brand['slug'] != null &&
+                                (brand['slug'] as String).isNotEmpty
+                            ? Image.network('https://logos-api.apistemic.com/domain:${brand['slug']}.com?fallback=404',
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) => Icon(
+                                    Icons.storefront_rounded,
+                                    size: 26,
+                                    color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1)))
+                            : Icon(Icons.storefront_rounded,
+                                size: 26, color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1)),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Text(
+                        brand['brand_name'] ?? 'Нэр байхгүй',
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                            color: isSelected
+                                ? const Color(0xFF2563EB)
+                                : Theme.of(context).textTheme.labelMedium?.color),
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ]),
+                ),
+              );
+            },
           ),
-          itemCount: _brands.length,
-          itemBuilder: (_, index) {
-            final brand = _brands[index];
-            final isSelected = selectedBrand == brand['uuid'];
-            return GestureDetector(
-              onTap: () {
-                _onBrandSelected(brand['uuid']);
-              },
+          if (selectedBrand != null && _brandsCats.isNotEmpty)
+            AnimatedSize(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOut,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x0D000000), blurRadius: 16, offset: Offset(0, 4)),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).scaffoldBackgroundColor,
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: const Icon(Icons.grid_view_rounded, size: 14, color: Color(0xFF2563EB)),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '${_brands.firstWhere((b) => b['uuid'] == selectedBrand, orElse: () => <String, dynamic>{})['brand_name'] ?? ''} ангилалууд',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context).textTheme.titleSmall?.color,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2563EB),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                '${_brandsCats.length}',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Colors.white),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: _brandsCats.map((cat) {
+                            final catInfo = cat['categories'] as Map<String, dynamic>?;
+                            final catName = catInfo?['cat_name'] ?? 'Нэр байхгүй';
+                            final iconMeta = getCategoryIcon(catInfo?['slug'] ?? '');
+                            return GestureDetector(
+                              onTap: () {
+                                context.push(
+                                  '/user_filtered_page_navigation',
+                                  extra: {
+                                    'categoryId': catInfo?['category_id'],
+                                    'categoryName': catName,
+                                    'categoryPath': catInfo?['path_string'],
+                                    'selectedBrand': selectedBrand,
+                                  },
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+                                decoration: BoxDecoration(
+                                  color: iconMeta.backgroundColor,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: iconMeta.iconColor.withOpacity(0.18),
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(iconMeta.icon, size: 15, color: iconMeta.iconColor),
+                                    const SizedBox(width: 7),
+                                    Text(
+                                      catName,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: iconMeta.iconColor,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Icon(Icons.arrow_forward_ios_rounded, size: 9, color: iconMeta.iconColor.withOpacity(0.5)),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (selectedBrand != null && _brandsCats.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
               child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
                   color: Theme.of(context).cardColor,
                   borderRadius: BorderRadius.circular(14),
-                  border: isSelected
-                      ? Border.all(color: const Color(0xFF2563EB), width: 1.5)
-                      : null,
-                  boxShadow: const [
-                    BoxShadow(
-                        color: Color(0x0A000000),
-                        blurRadius: 8,
-                        offset: Offset(0, 2))
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.folder_open_rounded, size: 16, color: Color(0xFF94A3B8)),
+                    SizedBox(width: 8),
+                    Text(
+                      'Ангилал байхгүй',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFF94A3B8)),
+                    ),
                   ],
                 ),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE2E8F0))),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: brand['logo_url'] != null &&
-                              (brand['logo_url'] as String).isNotEmpty
-                          ? Image.network(brand['logo_url'],
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) => const Icon(
-                                  Icons.storefront_rounded,
-                                  size: 26,
-                                  color: Color(0xFFCBD5E1)))
-                          : const Icon(Icons.storefront_rounded,
-                              size: 26, color: Color(0xFFCBD5E1)),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text(
-                      brand['brand_name'] ?? 'Нэр байхгүй',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).textTheme.labelMedium?.color),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ]),
               ),
-            );
-          },
-        ),
-        if (selectedBrand != null && _brandsCats.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    '${_brands.firstWhere((brand) => brand['uuid'] == selectedBrand, orElse: () => <String, dynamic>{})['brand_name'] ?? ''} брэндийн ангилалууд:',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).textTheme.titleSmall?.color,
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  height: 200,
-                  child: ListView(
-                  children: List.generate(_brandsCats.length, (index) { 
-                    final iconMeta = getCategoryIcon(_brandsCats[index]['categories']['slug']);
-
-                    final cat = _brandsCats[index];
-                    final catInfo = cat['categories'] as Map<String, dynamic>?;
-                    final catName = catInfo?['cat_name'] ?? 'Нэр байхгүй';
-                    return ListTile(
-                      onTap: () {
-                        context.push(
-                          '/user_filtered_page_navigation',
-                          extra: {
-                            'categoryId': catInfo?['category_id'],
-                            'categoryName': catName,
-                            'categoryPath': catInfo?['path_string'],
-                            'selectedBrand': selectedBrand,
-                          },
-                        );
-                      },
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      leading: Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(iconMeta.icon, size: 18, color: iconMeta.iconColor),
-                      ),
-                      title: Text(
-                        catName,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Theme.of(context).textTheme.bodyMedium?.color,
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-                ),
-              ],
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

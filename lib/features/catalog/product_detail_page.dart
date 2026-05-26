@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shopperman_mobile/services/cart_service.dart';
@@ -64,7 +65,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         : 0;
     final brands = _p['brands'] as Map<String, dynamic>?;
     _brandName = brands?['brand_name'] as String?;
-    _brandLogo = brands?['logo_url'] as String?;
+    _brandLogo = brands?['slug'] as String?;
     _sku = _p['sku'] as String?;
     _categoryPath = _p['category_path_string'] as String?;
     _specs = (_p['specs'] as Map<String, dynamic>?) ?? {};
@@ -780,41 +781,77 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     return Container(
       color: Theme.of(context).cardColor,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Row(children: [
-        // Brand avatar + name
-        if (_brandLogo != null && _brandLogo.isNotEmpty)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Image.network(_brandLogo,
-                width: 36,
-                height: 36,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => _brandPlaceholder()),
-          )
-        else
-          _brandPlaceholder(),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(_brandName ?? 'Брэнд',
-              style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                  color: Theme.of(context).textTheme.titleLarge?.color)),
-        ),
-        // Action buttons
-        _iconBtn(Icons.bar_chart_rounded, () {}, const Color(0xFF64748B)),
-        const SizedBox(width: 8),
-        _iconBtn(
-          _isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-          _toggleWishlist,
-          _isFav ? const Color(0xFFEF4444) : const Color(0xFF64748B),
-        ),
-        const SizedBox(width: 8),
-        _iconBtn(Icons.share_rounded, _share, const Color(0xFF64748B)),
-        const SizedBox(width: 8),
-        _iconBtn(Icons.content_copy_rounded,
-            () => _copy('${_categoryPath ?? ''}/${_p['uuid'] ?? ''}'), const Color(0xFF64748B)),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            // Brand avatar + name
+            if (_brandLogo != null && _brandLogo.isNotEmpty)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: Image.network('https://logos-api.apistemic.com/domain:$_brandLogo.com?fallback=404',
+                    width: 36,
+                    height: 36,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => _brandPlaceholder()),
+              )
+            else
+              _brandPlaceholder(),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(_brandName ?? 'Брэндгүй',
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                      color: Theme.of(context).textTheme.titleLarge?.color)),
+            ),
+            // Action buttons
+            _iconBtn(Icons.bar_chart_rounded, () {}, const Color(0xFF64748B)),
+            const SizedBox(width: 8),
+            _iconBtn(
+              _isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              _toggleWishlist,
+              _isFav ? const Color(0xFFEF4444) : const Color(0xFF64748B),
+            ),
+            const SizedBox(width: 8),
+            _iconBtn(Icons.share_rounded, _share, const Color(0xFF64748B)),
+            const SizedBox(width: 8),
+            _iconBtn(Icons.content_copy_rounded,
+                () => _copy('${_categoryPath ?? ''}/${_p['uuid'] ?? ''}'), const Color(0xFF64748B)),
+          ]),
+          if (_brandLogo != null && _brandLogo.isNotEmpty) ...
+            [
+              const SizedBox(height: 6),
+              GestureDetector(
+                onTap: () => launchUrl(
+                  Uri.parse('https://apistemic.com'),
+                  mode: LaunchMode.externalApplication,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Logo via ',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey[500],
+                      ),
+                    ),
+                    Text(
+                      'apistemic.com',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Theme.of(context).colorScheme.primary,
+                        decoration: TextDecoration.underline,
+                        decorationColor: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+        ],
+      ),
     );
   }
 
@@ -912,7 +949,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           // Left: sale price
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Хямдарсан үнэ',
+            Text('${_disc == null ? 'Үнэ' : 'Хямдарсан үнэ'}',
                 style:
                     TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
             const SizedBox(height: 2),
@@ -970,9 +1007,24 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         ]),
         const SizedBox(height: 6),
         if (stock > 0)
-          Text('$stock ширхэг бэлэн байна',
-              style: const TextStyle(
-                  fontSize: 12, color: Color(0xFF64748B)))
+          Row(
+            children: [
+              Icon(
+                stock > 0 ? Icons.inventory_2_outlined : Icons.inventory,
+                size: 12,
+                color: stock > 0 ? Colors.green : Colors.red,
+              ),
+              const SizedBox(width: 3),
+              Text(
+                stock > 0 ? 'Агуулахад ($stock)' : 'Дууссан',
+                style: TextStyle(
+                    overflow: TextOverflow.ellipsis,
+                    fontSize: 12,
+                    color: stock > 0 ? Colors.green : Colors.red,
+                    fontWeight: FontWeight.w500),
+              ),
+            ],
+          )
         else
           const Text('Дууссан',
               style: TextStyle(

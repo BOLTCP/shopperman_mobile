@@ -888,20 +888,21 @@ class _DashboardPageState extends State<_DashboardPage> {
                         ),
                         Expanded(
                           flex: 1,
-                          child: GestureDetector(
-                            onTap: () {
-                              context.push(
-                                '/user_filtered_page_navigation',
-                                extra: {
-                                  'categoryId': catId,
-                                  'categoryName': catName,
-                                  'categoryPath': catPath,
-                                },
-                              );
-                            },
+                          child: Material(
+                            color: Colors.transparent,
                             child: InkWell(
-                              onHover: (_) {
-                                debugPrint('object');
+                              borderRadius: BorderRadius.circular(8),
+                              hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                              splashColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                              onTap: () {
+                                context.push(
+                                  '/user_filtered_page_navigation',
+                                  extra: {
+                                    'categoryId': catId,
+                                    'categoryName': catName,
+                                    'categoryPath': catPath,
+                                  },
+                                );
                               },
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.end,
@@ -910,7 +911,7 @@ class _DashboardPageState extends State<_DashboardPage> {
                                   Padding(
                                     padding: const EdgeInsets.all(8.0),
                                     child: Text(
-                                      'Бүгдийг үзэх',
+                                      'Бүгдийг үзэх >',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
                                         fontSize: 14,
@@ -968,6 +969,9 @@ class _DashboardPageState extends State<_DashboardPage> {
                   if (index < categoryKeys.length - 1)
                     _buildSectionSpacer(index),
                    */
+                  const SizedBox(
+                    height: 8.0
+                  ),
                   const HomeEventsCarousel(),
                 ],
               ),
