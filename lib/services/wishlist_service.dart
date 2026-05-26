@@ -8,7 +8,7 @@ class WishlistService {
     if (userId == null) return [];
     final data = await _db
         .from('wishlists')
-        .select('uuid, product_uuid, created_at, products(uuid, name, base_price, discount_price, thumbnail_url, sku, category_path_string, stock_quantity, specs, brands(uuid, brand_name, logo_url))')
+        .select('uuid, product_uuid, created_at, products(uuid, name, base_price, discount_price, thumbnail_url, sku, category_path_string, stock_quantity, specs, images_url, brands(uuid, brand_name, logo_url))')
         .eq('user_uuid', userId)
         .order('created_at', ascending: false);
         
