@@ -138,10 +138,18 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                               (brand['slug'] as String).isNotEmpty
                           ? Image.network('https://logos-api.apistemic.com/domain:${brand['slug']}.com?fallback=404',
                               fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) => const Icon(
-                                  Icons.storefront_rounded,
-                                  size: 24,
-                                  color: Color(0xFFCBD5E1)))
+                              errorBuilder: (_, _, _) => Center(
+                                child: Text(
+                                  (brand['slug'] as String).isNotEmpty 
+                                      ? (brand['slug'] as String)[0].toUpperCase()
+                                      : '',
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ))
                           : const Icon(Icons.storefront_rounded,
                               size: 24, color: Color(0xFFCBD5E1)),
                     ),
@@ -216,13 +224,21 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
                         child: brand['slug'] != null &&
                                 (brand['slug'] as String).isNotEmpty
                             ? Image.network('https://logos-api.apistemic.com/domain:${brand['slug']}.com?fallback=404',
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, _, _) => Icon(
-                                    Icons.storefront_rounded,
-                                    size: 26,
-                                    color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1)))
-                            : Icon(Icons.storefront_rounded,
-                                size: 26, color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1)),
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => Center(
+                                child: Text(
+                                  (brand['slug'] as String).isNotEmpty 
+                                      ? (brand['slug'] as String)[0].toUpperCase()
+                                      : '',
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ))
+                          : const Icon(Icons.storefront_rounded,
+                              size: 24, color: Color(0xFFCBD5E1)),
                       ),
                     ),
                     const SizedBox(height: 8),

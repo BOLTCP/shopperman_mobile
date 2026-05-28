@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shopperman_mobile/features/admin/widgets/catalogue_tree.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/brands_strip.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
+import 'package:shopperman_mobile/services/category_service.dart';
 import 'package:shopperman_mobile/services/guest_service.dart';
 import 'package:shopperman_mobile/services/payment_service.dart';
 import 'package:shopperman_mobile/services/product_service.dart';
@@ -276,29 +277,34 @@ class _DashboardPageState extends State<_DashboardPage> {
   bool _walletInfoVisible = false;
   Map<String, dynamic>? _paymentMethod;
   bool _paymentLoading = false;
-
-  static const List<Map<String, String>> _availableCategories = [
-    {'path': 'electronics.smartphone', 'name': 'Ухаалаг утас'},
-    {'path': 'electronics.computer.gaming_laptop', 'name': 'Зөөврийн компьютер'},
-    {'path': 'fashion.mens', 'name': 'Эрэгтэй хувцас'},
-    {'path': 'fashion.womens.outerwear', 'name': 'Эмэгтэй гадуур хувцас'},
-    {'path': 'beauty.skincare', 'name': 'Арьс засах'},
-    {'path': 'beauty.perfume', 'name': 'Үнэртэй ус'},
-    {'path': 'home.furniture', 'name': 'Тавилга'},
-    {'path': 'home.kitchen', 'name': 'Гал тогооны хэрэгсэл'},
-    {'path': 'health.supplements', 'name': 'Нэмэлт тэжээл'},
-    {'path': 'health.fitness', 'name': 'Тамирын хэрэгсэл'},
-    {'path': 'vehicles.bicycle', 'name': 'Дугуй'},
-    {'path': 'vehicles.ev', 'name': 'Цахилгаан машин'},
-  ];
+  List<Map<String, String>> _availableCategories = [];
 
   @override
   void initState() {
     super.initState();
+    _fetchCategories();
     _fetchProducts();
     _fetchFavourites();
     _scrollController.addListener(_onScroll);
     if (GuestService.isLoggedIn) _fetchPaymentMethod();
+  }
+
+  Future<void> _fetchCategories() async {
+    try {
+      final categories = await CategoryService.getCategories();
+      if (mounted) {
+        setState(() {
+          _availableCategories = categories
+              .map((cat) => {
+                    'path': cat['path'] as String,
+                    'name': cat['cat_name'] as String,
+                  })
+              .toList();
+        });
+      }
+    } catch (e) {
+      print('Error fetching categories: $e');
+    }
   }
 
   void _onScroll() {
@@ -363,37 +369,80 @@ class _DashboardPageState extends State<_DashboardPage> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSt) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
           contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
           actionsPadding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           title: Row(children: [
-            Container(width: 32, height: 32, decoration: BoxDecoration(color: const Color(0xFFDBEAFE), borderRadius: BorderRadius.circular(8)), child: const Icon(Icons.filter_list_rounded, size: 16, color: Color(0xFF2563EB))),
-            const SizedBox(width: 10),
-            const Text('Ангилалаар шүүх', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF1D4ED8), Color(0xFF3B82F6)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: const [BoxShadow(color: Color(0x331D4ED8), blurRadius: 8, offset: Offset(0, 2))],
+              ),
+              child: const Icon(Icons.filter_list_rounded, size: 18, color: Colors.white),
+            ),
+            const SizedBox(width: 12),
+            const Text('Ангилалаар шүүх', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1E293B))),
           ]),
           content: SizedBox(
             width: double.maxFinite,
             child: SingleChildScrollView(
               child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: _availableCategories.map((cat) {
+                spacing: 10,
+                runSpacing: 10,
+                children: _availableCategories.asMap().entries.map((entry) {
+                  final index = entry.key;
+                  final cat = entry.value;
                   final path = cat['path']!;
                   final isSelected = tempSelected.contains(path);
+                  
+                  final gradients = [
+                    [const Color(0xFF1D4ED8), const Color(0xFF3B82F6)],
+                    [const Color(0xFFD97706), const Color(0xFFF59E0B)],
+                    [const Color(0xFF0F766E), const Color(0xFF14B8A6)],
+                    [const Color(0xFF7C3AED), const Color(0xFF8B5CF6)],
+                    [const Color(0xFFBE123C), const Color(0xFFE11D48)],
+                  ];
+                  final gradient = gradients[index % gradients.length];
+                  
                   return GestureDetector(
                     onTap: () => setSt(() {
                       if (isSelected) { tempSelected.remove(path); }
                       else { tempSelected.add(path); }
                     }),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFF2563EB) : Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: isSelected ? const Color(0xFF2563EB) : const Color(0xFFE2E8F0)),
+                        gradient: isSelected 
+                            ? LinearGradient(colors: gradient, begin: Alignment.topLeft, end: Alignment.bottomRight)
+                            : null,
+                        color: isSelected ? null : Theme.of(context).cardColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: isSelected ? gradient[0] : const Color(0xFFE2E8F0),
+                          width: isSelected ? 1.5 : 1,
+                        ),
+                        boxShadow: isSelected
+                            ? [BoxShadow(color: gradient[0].withValues(alpha: 0.25), blurRadius: 12, offset: const Offset(0, 4))]
+                            : null,
                       ),
-                      child: Text(cat['name']!, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: isSelected ? Colors.white : Theme.of(context).textTheme.labelSmall?.color)),
+                      child: Text(
+                        cat['name']!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                          color: isSelected ? Colors.white : Theme.of(context).textTheme.labelSmall?.color,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
                     ),
                   );
                 }).toList(),
@@ -402,21 +451,33 @@ class _DashboardPageState extends State<_DashboardPage> {
           ),
           actions: [
             OutlinedButton(
-              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF64748B), side: const BorderSide(color: Color(0xFFE2E8F0)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF64748B),
+                side: const BorderSide(color: Color(0xFFE2E8F0), width: 1.5),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              ),
               onPressed: () {
                 setSt(() => tempSelected.clear());
                 Navigator.pop(ctx);
               },
-              child: Text('Цэвэрлэх', style: TextStyle(color: Theme.of(context).textTheme.titleSmall?.color)),
+              child: const Text('Цэвэрлэх', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
             ),
             ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2563EB), foregroundColor: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF2563EB),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shadowColor: const Color(0x332563EB),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              ),
               onPressed: () {
                 Navigator.pop(ctx);
                 setState(() => _selectedCategories = tempSelected);
                 _fetchProducts();
               },
-              child: const Text('Шүүх'),
+              child: const Text('Шүүх', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             ),
           ],
         ),
@@ -785,9 +846,13 @@ class _DashboardPageState extends State<_DashboardPage> {
             const Icon(Icons.keyboard_arrow_up_rounded, color: Colors.white70, size: 20),
           ]),
           const SizedBox(height: 18),
-          Text(_walletInfoVisible ? fmtBalance : '•••••₮', style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text('ID: ${_walletInfoVisible ? walletId : '••••••••'}', style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11, letterSpacing: 1.5)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(_walletInfoVisible ? fmtBalance : '•••••₮', style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w800)),
+              Text('ID: ${_walletInfoVisible ? walletId : '••••••••'}', style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 11, letterSpacing: 1.5)),
+            ],
+          ),
         ]),
       );
     }
@@ -888,39 +953,28 @@ class _DashboardPageState extends State<_DashboardPage> {
                         ),
                         Expanded(
                           flex: 1,
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(8),
-                              hoverColor: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                              splashColor: Theme.of(context).colorScheme.primary.withOpacity(0.2),
-                              onTap: () {
-                                context.push(
-                                  '/user_filtered_page_navigation',
-                                  extra: {
-                                    'categoryId': catId,
-                                    'categoryName': catName,
-                                    'categoryPath': catPath,
-                                  },
-                                );
-                              },
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(8.0),
-                                    child: Text(
-                                      'Бүгдийг үзэх >',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: Theme.of(context).colorScheme.primary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                          child: GestureDetector(
+                            onTap: () {
+                              context.push(
+                                '/user_filtered_page_navigation',
+                                extra: {
+                                  'categoryId': catId,
+                                  'categoryName': catName,
+                                  'categoryPath': catPath,
+                                },
+                              );
+                            },
+                            child: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.all(8.0),
+                              child: Text(
+                                'Бүгдийг үзэх >',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
                               ),
                             ),
                           ),

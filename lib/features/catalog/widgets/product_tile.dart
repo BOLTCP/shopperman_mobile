@@ -51,7 +51,7 @@ class _UserProductBriefDescriptionTileState
     if (!mounted) return;
     setState(() {
       if (brands != null) {
-        brandLogo = brands['slug'] as String;
+        brandLogo = brands['slug'] as String?;
       }
       productName = product['name'] as String?;
       final rawImages = product['images_url'];
@@ -62,7 +62,7 @@ class _UserProductBriefDescriptionTileState
       discountPercentage = dp != null && bp > 0
           ? ((bp - dp) / bp * 100).round()
           : 0;
-      brandName = brands?['name'] as String?;
+      brandName = brands?['brand_name'] as String?;
       sku = product['sku'] as String?;
       stockQuantity = (product['stock_quantity'] as num?)?.toInt();
       description = product['description'] as String?;
@@ -96,7 +96,7 @@ class _UserProductBriefDescriptionTileState
 
 
   void _copyProductPath() {
-    final text = '${widget.productData!['category_path_string'] ?? ''}/${widget.productData!['uuid'] ?? ''}';
+    final text = '${widget.productData?['category_path_string'] ?? ''}/${widget.productData?['uuid'] ?? ''}';
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -212,7 +212,7 @@ class _UserProductBriefDescriptionTileState
                         ),
                       ),
                     ),
-                    if (brandLogo != null && brandLogo!.isNotEmpty)
+                    if (brandLogo != null && brandLogo!.isNotEmpty && widget.productData?['brand_uuid'] != null)
                       Positioned(
                         top: brandLogoOffset,
                         left: brandLogoOffset,
@@ -230,15 +230,24 @@ class _UserProductBriefDescriptionTileState
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(8),
-                            child: Image.network(
-                                'https://logos-api.apistemic.com/domain:$brandLogo.com?fallback=404',
-                                fit: BoxFit.contain,
-                                errorBuilder: (context, error, stackTrace) => _placeholder(),
-                                loadingBuilder: (context, child, loadingProgress) {
-                                  if (loadingProgress == null) return child;
-                                  return _placeholder();
-                                },
-                              )
+                            child: brandLogo != null &&
+                                (brandLogo as String).isNotEmpty
+                                ? Image.network('https://logos-api.apistemic.com/domain:${brandLogo}.com?fallback=404',
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, _, _) => Center(
+                                    child: Text(
+                                      (brandLogo as String).isNotEmpty 
+                                          ? (brandLogo as String)[0].toUpperCase()
+                                          : '',
+                                      style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF64748B),
+                                      ),
+                                    ),
+                                  ))
+                              : const Icon(Icons.storefront_rounded,
+                                  size: 24, color: Color(0xFFCBD5E1)),
                           ),
                         ),
                       ),
@@ -308,7 +317,11 @@ class _UserProductBriefDescriptionTileState
                       child: InkWell(
                         onTap: () {
                           if (!GuestService.requireAuth(context, message: 'Хүслийн жагсаалт ашиглахын тулд нэвтэрнэ үү.')) return;
-                          ProductService.addToFavorites(userUuid: Supabase.instance.client.auth.currentUser!.id, productUuid: widget.productData!['uuid']); 
+                          final productUuid = widget.productData?['uuid'];
+                          if (productUuid == null) return;
+                          final currentUser = Supabase.instance.client.auth.currentUser;
+                          if (currentUser == null) return;
+                          ProductService.addToFavorites(userUuid: currentUser.id, productUuid: productUuid); 
                           setState(() {
                             isFavourited = !isFavourited;
                           }); 
@@ -352,40 +365,39 @@ class _UserProductBriefDescriptionTileState
                           height: 1.3),
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (brandName != null && brandName!.isNotEmpty)
-                      Text(
-                        brandName!,
-                        style: TextStyle(
-                            fontSize: categoryNameFontSize,
-                            color: Colors.grey[600],
-                            fontWeight: FontWeight.w500),
-                        overflow: TextOverflow.ellipsis,
-                      ),
                     if (stockQuantity != null)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (sku != null && sku!.isNotEmpty)
-                          Text(
-                            'SKU: $sku',
-                            style: TextStyle(
-                                fontSize: categoryNameFontSize,
-                                color: Colors.grey[500],
-                                fontWeight: FontWeight.w400,
+                            Text(
+                              'SKU: $sku',
+                              style: TextStyle(
+                                  fontSize: categoryNameFontSize,
+                                  color: Colors.grey[500],
+                                  fontWeight: FontWeight.w400,
+                              ),
+                              overflow: TextOverflow.ellipsis,
                             ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          Row(
+                              children: [
+                                Icon(
+                                  stockQuantity! > 0 ? Icons.inventory_2_outlined : Icons.inventory,
+                                  size: categoryNameFontSize + 2,
+                                  color: stockQuantity! > 0 ? Colors.green : Colors.red,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  stockQuantity! > 0 ? 'Агуулахад ($stockQuantity)' : 'Дууссан',
+                                  style: TextStyle(
+                                      overflow: TextOverflow.ellipsis,
+                                      fontSize: categoryNameFontSize,
+                                      color: stockQuantity! > 0 ? Colors.green : Colors.red,
+                                      fontWeight: FontWeight.w500),
+                                ),
+                              ],
+                            ),
                         ],
-                      ),
-                    if (description != null && description!.isNotEmpty)
-                      Text(
-                        description!,
-                        style: TextStyle(
-                            fontSize: categoryNameFontSize,
-                            color: Colors.grey[600],
-                            height: 1.2),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 2,
                       ),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -393,7 +405,7 @@ class _UserProductBriefDescriptionTileState
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         if (showBothPrices) ...[
-                          Text(_formatPrice(discountPrice!),
+                          Text(_formatPrice(discountPrice ?? 0),
                               style: TextStyle(
                                   fontWeight: FontWeight.w800,
                                   fontSize: priceFontSize,
@@ -412,24 +424,6 @@ class _UserProductBriefDescriptionTileState
                                   fontSize: priceFontSize,
                                   color: Theme.of(context).colorScheme.onSurface)),
                         ],
-                        Row(
-                          children: [
-                            Icon(
-                              stockQuantity! > 0 ? Icons.inventory_2_outlined : Icons.inventory,
-                              size: categoryNameFontSize + 2,
-                              color: stockQuantity! > 0 ? Colors.green : Colors.red,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              stockQuantity! > 0 ? 'Агуулахад ($stockQuantity)' : 'Дууссан',
-                              style: TextStyle(
-                                  overflow: TextOverflow.ellipsis,
-                                  fontSize: categoryNameFontSize,
-                                  color: stockQuantity! > 0 ? Colors.green : Colors.red,
-                                  fontWeight: FontWeight.w500),
-                            ),
-                          ],
-                        )
                       ],
                     ),
                   ],

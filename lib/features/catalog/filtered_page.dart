@@ -32,7 +32,7 @@ class _UserFilteredPageNavigationState
   List<String> _itemsFav = [];
   String? _activeBrandSlug;
   bool _isLoading = true;
-  String _sortOrder = 'asc';
+  String _sortOrder = '';
   
   // Filter states
   RangeValues _priceRange = const RangeValues(0, 10000000);
@@ -169,6 +169,12 @@ class _UserFilteredPageNavigationState
   }
   
   void _sortProducts(String order) {
+    if (_sortOrder == order) {
+      setState(() {
+        _sortOrder = '';
+      });
+      return;
+    }
     setState(() {
       _sortOrder = order;
     });
@@ -263,9 +269,9 @@ class _UserFilteredPageNavigationState
                     setState(() => _onlyDiscounted = !_onlyDiscounted);
                   }),
                 const SizedBox(width: 6),
-                _pill(Icons.arrow_upward_rounded, 'Үнэ', onTap: () => _sortProducts('asc')),
+                _pill(Icons.arrow_upward_rounded, 'Үнэ', isActive: _sortOrder == 'asc', onTap: () => _sortProducts('asc')),
                 const SizedBox(width: 6),
-                _pill(Icons.arrow_downward_rounded, 'Үнэ', onTap: () => _sortProducts('desc')),
+                _pill(Icons.arrow_downward_rounded, 'Үнэ', isActive: _sortOrder == 'desc', onTap: () => _sortProducts('desc')),
               ]),
             ),
           ),
