@@ -10,8 +10,8 @@ class UserBrandsToProduct extends StatefulWidget {
   final void Function(String? slug)? onBrandSelected;
   final void Function(String? uuid)? onBrandUuidSelected;
   final String? showSelectedBrand;
-  final List<String>? brandsSpecificity;
-  const UserBrandsToProduct({super.key, this.horizontal = false, this.onBrandSelected, this.onBrandUuidSelected, this.showSelectedBrand, this.brandsSpecificity});
+  late List<String>? brandsSpecificity;
+  UserBrandsToProduct({super.key, this.horizontal = false, this.onBrandSelected, this.onBrandUuidSelected, this.showSelectedBrand, this.brandsSpecificity});
 
   @override
   State<UserBrandsToProduct> createState() => _UserBrandsToProductState();
@@ -30,11 +30,22 @@ class _UserBrandsToProductState extends State<UserBrandsToProduct> {
     selectedBrand = widget.showSelectedBrand;
   }
 
+  @override
+  void didUpdateWidget(covariant UserBrandsToProduct oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldIds = List<String>.from(oldWidget.brandsSpecificity ?? [])..sort();
+    final newIds = List<String>.from(widget.brandsSpecificity ?? [])..sort();
+    if (oldIds.join() != newIds.join()) {
+      _loadBrands();
+    }
+  }
+
   Future<void> _loadBrands() async {
     setState(() => _isLoading = true);
     try {
       final brands = await BrandService.getBrands();
       if (widget.brandsSpecificity?.isNotEmpty == true) {
+        
         _brands = brands.where((brand) => widget.brandsSpecificity!.contains(brand['uuid'])).toList();
       } else {
         _brands = brands;

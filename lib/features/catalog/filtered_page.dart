@@ -97,6 +97,7 @@ class _UserFilteredPageNavigationState
     try {
       final products = await ProductService.getProductsByCategoryPath(
           widget.categoryPath ?? '', widget.selectedBrand ?? '');
+        
       if (mounted) {
         setState(() {
           _allProducts
@@ -243,6 +244,7 @@ class _UserFilteredPageNavigationState
             padding: const EdgeInsets.fromLTRB(12, 0, 8, 4),
             child: UserBrandsToProduct(
               horizontal: true,
+              brandsSpecificity: _allProducts.map((product) => (product['brand_uuid'] as String?) ?? '').toList(),
               onBrandSelected: (slug) {
                 setState(() {
                   _activeBrandSlug =
