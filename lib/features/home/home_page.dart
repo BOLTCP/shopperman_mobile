@@ -5,8 +5,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shopperman_mobile/features/admin/widgets/catalogue_tree.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/brands_strip.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
+import 'package:shopperman_mobile/services/brand_service.dart';
 import 'package:shopperman_mobile/services/category_service.dart';
 import 'package:shopperman_mobile/services/guest_service.dart';
+import 'package:shopperman_mobile/shared/utils/category_icon_delegator.dart';
 import 'package:shopperman_mobile/services/payment_service.dart';
 import 'package:shopperman_mobile/services/product_service.dart';
 import 'package:shopperman_mobile/services/wishlist_service.dart';
@@ -25,9 +27,11 @@ class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
   String? _userUuid;
   bool _showSearch = false;
-  bool _searchByTag = false;
+  String _searchMode = 'product';
   final TextEditingController _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _searchResults = [];
+  List<Map<String, dynamic>> _brandResults = [];
+  List<Map<String, dynamic>> _categoryResults = [];
   bool _searching = false;
 
   @override
@@ -66,17 +70,32 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _performSearch(String query) async {
-
     if (query.trim().isEmpty) {
-      setState(() { _searchResults = []; _searching = false; });
+      setState(() { _searchResults = []; _brandResults = []; _categoryResults = []; _searching = false; });
       return;
     }
     setState(() => _searching = true);
+    final q = query.trim().toLowerCase();
     try {
-      final results = _searchByTag
-          ? await ProductService.searchProductsByTag(query.trim())
-          : await ProductService.searchProducts(query.trim());
-      if (mounted) setState(() { _searchResults = results; _searching = false; });
+      switch (_searchMode) {
+        case 'brand':
+          final allBrands = await BrandService.getBrands();
+          final br = allBrands.where((b) => (b['name'] as String? ?? '').toLowerCase().contains(q)).toList();
+          if (mounted) setState(() { _brandResults = br; _searching = false; });
+          break;
+        case 'category':
+          final allCats = await CategoryService.getCategories();
+          final cr = allCats.where((c) => (c['cat_name'] as String? ?? '').toLowerCase().contains(q)).toList();
+          if (mounted) setState(() { _categoryResults = cr; _searching = false; });
+          break;
+        case 'tag':
+          final tr = await ProductService.searchProductsByTag(query.trim());
+          if (mounted) setState(() { _searchResults = tr; _searching = false; });
+          break;
+        default:
+          final pr = await ProductService.searchProducts(query.trim());
+          if (mounted) setState(() { _searchResults = pr; _searching = false; });
+      }
     } catch (_) {
       if (mounted) setState(() => _searching = false);
     }
@@ -91,56 +110,73 @@ class _HomePageState extends State<HomePage> {
         elevation: 0,
         automaticallyImplyLeading: false,
         titleSpacing: 0,
+        bottom: _showSearch
+            ? PreferredSize(
+                preferredSize: const Size.fromHeight(42),
+                child: Container(
+                  color: const Color(0xFF1E293B),
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(children: [
+                      _searchModeChip('product', Icons.inventory_2_rounded, 'Бүтээгдэхүүн'),
+                      const SizedBox(width: 6),
+                      _searchModeChip('brand', Icons.verified_rounded, 'Брэнд'),
+                      const SizedBox(width: 6),
+                      _searchModeChip('category', Icons.category_rounded, 'Ангилал'),
+                      const SizedBox(width: 6),
+                      _searchModeChip('tag', Icons.local_offer_rounded, 'Таг'),
+                    ]),
+                  ),
+                ),
+              )
+            : null,
         title: _showSearch
             ? Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Row(children: [
                   GestureDetector(
-                    onTap: () => setState(() { _showSearch = false; _searchResults = []; _searchCtrl.clear(); }),
+                    onTap: () => setState(() {
+                      _showSearch = false;
+                      _searchResults = [];
+                      _brandResults = [];
+                      _categoryResults = [];
+                      _searchCtrl.clear();
+                    }),
                     child: const Icon(Icons.arrow_back_ios_rounded, color: Colors.white, size: 18),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Container(
-                      height: 36,
+                      height: 38,
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(10),
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
                       ),
                       child: TextField(
                         controller: _searchCtrl,
                         autofocus: true,
                         style: const TextStyle(color: Colors.white, fontSize: 14),
                         decoration: InputDecoration(
-                          hintText: _searchByTag ? 'Таг хайх...' : 'Бүтээгдэхүүн хайх...',
-                          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.5), fontSize: 13),
+                          hintText: _searchModeHint(),
+                          hintStyle: TextStyle(color: Colors.white.withValues(alpha: 0.45), fontSize: 13),
                           border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           isDense: true,
-                          suffixIcon: IconButton(
-                            icon: const Icon(Icons.search, color: Colors.white70, size: 18),
-                            onPressed: () => _performSearch(_searchCtrl.text),
-                          ),
+                          prefixIcon: const Icon(Icons.search_rounded, color: Colors.white54, size: 18),
+                          suffixIcon: _searchCtrl.text.isNotEmpty
+                              ? GestureDetector(
+                                  onTap: () {
+                                    _searchCtrl.clear();
+                                    setState(() { _searchResults = []; _brandResults = []; _categoryResults = []; });
+                                  },
+                                  child: const Icon(Icons.close_rounded, color: Colors.white54, size: 18),
+                                )
+                              : null,
                         ),
+                        onChanged: (v) => setState(() {}),
                         onSubmitted: _performSearch,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () {
-                      setState(() => _searchByTag = !_searchByTag);
-                      if (_searchCtrl.text.isNotEmpty) _performSearch(_searchCtrl.text);
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: _searchByTag ? const Color(0xFFF59E0B) : const Color(0xFF2563EB),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        _searchByTag ? 'Таг' : 'Нэр',
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ),
@@ -184,7 +220,7 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
       ),
-      body: _showSearch && (_searchResults.isNotEmpty || _searching || _searchCtrl.text.isNotEmpty)
+      body: _showSearch && (_searchResults.isNotEmpty || _brandResults.isNotEmpty || _categoryResults.isNotEmpty || _searching || _searchCtrl.text.isNotEmpty)
           ? _buildSearchResults()
           : _pages()[_selectedIndex],
       bottomNavigationBar: Container(
@@ -220,10 +256,45 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  String _searchModeHint() {
+    switch (_searchMode) {
+      case 'brand': return 'Брэнд хайх...';
+      case 'category': return 'Ангилал хайх...';
+      case 'tag': return 'Таг хайх...';
+      default: return 'Бүтээгдэхүүн хайх...';
+    }
+  }
+
+  Widget _searchModeChip(String mode, IconData icon, String label) {
+    final isActive = _searchMode == mode;
+    return GestureDetector(
+      onTap: () {
+        setState(() { _searchMode = mode; _searchResults = []; _brandResults = []; _categoryResults = []; });
+        if (_searchCtrl.text.isNotEmpty) _performSearch(_searchCtrl.text);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: isActive ? Colors.white : Colors.white.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: isActive ? Colors.transparent : Colors.white.withValues(alpha: 0.15)),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 12, color: isActive ? const Color(0xFF1E293B) : Colors.white70),
+          const SizedBox(width: 4),
+          Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isActive ? const Color(0xFF1E293B) : Colors.white70)),
+        ]),
+      ),
+    );
+  }
+
   Widget _buildSearchResults() {
     if (_searching) {
       return const Center(child: CircularProgressIndicator(color: Color(0xFF2563EB), strokeWidth: 2.5));
     }
+    if (_searchMode == 'brand') return _buildBrandResults();
+    if (_searchMode == 'category') return _buildCategoryResults();
     if (_searchResults.isEmpty) {
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -243,6 +314,114 @@ class _HomePageState extends State<HomePage> {
       ),
       itemCount: _searchResults.length,
       itemBuilder: (_, i) => UserProductBriefDescriptionTile(productData: _searchResults[i]),
+    );
+  }
+
+  Widget _buildBrandResults() {
+    if (_brandResults.isEmpty) {
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.storefront_outlined, size: 48, color: Colors.grey[300]),
+        const SizedBox(height: 12),
+        Text('Брэнд олдсонгүй', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey[400])),
+      ]));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.all(12),
+      itemCount: _brandResults.length,
+      itemBuilder: (_, i) {
+        final brand = _brandResults[i];
+        final slug = brand['slug'] as String? ?? '';
+        return GestureDetector(
+          onTap: () {
+            setState(() { _showSearch = false; _searchResults = []; _brandResults = []; _categoryResults = []; _searchCtrl.clear(); });
+            context.push('/user_filtered_page_navigation', extra: {
+              'categoryId': '',
+              'categoryName': brand['name'] ?? '',
+              'categoryPath': null,
+            });
+          },
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
+            ),
+            child: Row(children: [
+              Container(
+                width: 44, height: 44,
+                decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(10)),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: slug.isNotEmpty
+                      ? Image.network('https://logos-api.apistemic.com/domain:$slug.com?fallback=404',
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Center(child: Text(slug[0].toUpperCase(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF64748B)))))
+                      : const Icon(Icons.business_rounded, color: Color(0xFF94A3B8)),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(brand['name'] ?? '', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.titleMedium?.color)),
+                  if (slug.isNotEmpty) Text(slug, style: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8))),
+                ],
+              )),
+              const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Color(0xFF94A3B8)),
+            ]),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCategoryResults() {
+    if (_categoryResults.isEmpty) {
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.category_outlined, size: 48, color: Colors.grey[300]),
+        const SizedBox(height: 12),
+        Text('Ангилал олдсонгүй', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.grey[400])),
+      ]));
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.all(12),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        childAspectRatio: 2.5,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+      ),
+      itemCount: _categoryResults.length,
+      itemBuilder: (_, i) {
+        final cat = _categoryResults[i];
+        final iconMeta = getCategoryIcon(cat['path'] as String? ?? cat['cat_name'] as String? ?? '');
+        return GestureDetector(
+          onTap: () {
+            setState(() { _showSearch = false; _searchResults = []; _brandResults = []; _categoryResults = []; _searchCtrl.clear(); });
+            context.push('/user_filtered_page_navigation', extra: {
+              'categoryId': cat['uuid'] ?? '',
+              'categoryName': cat['cat_name'] ?? '',
+              'categoryPath': cat['path'],
+            });
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: iconMeta.backgroundColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: iconMeta.iconColor.withValues(alpha: 0.2)),
+            ),
+            child: Row(children: [
+              Icon(iconMeta.icon, size: 20, color: iconMeta.iconColor),
+              const SizedBox(width: 8),
+              Expanded(child: Text(cat['cat_name'] ?? '', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: iconMeta.iconColor), maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ]),
+          ),
+        );
+      },
     );
   }
 
