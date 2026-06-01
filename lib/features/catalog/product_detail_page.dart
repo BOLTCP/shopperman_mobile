@@ -8,6 +8,7 @@ import 'package:shopperman_mobile/services/product_service.dart';
 import 'package:shopperman_mobile/services/wishlist_service.dart';
 import 'package:shopperman_mobile/services/review_service.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
+import 'package:shopperman_mobile/features/catalog/widgets/product_offers_comparator.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final Map<String, dynamic> productData;
@@ -610,6 +611,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
                   // ── SECTION 2: Price + qty + cart ────────
                   _buildPriceSection(),
+
+                  // ── Multi-seller comparator ──────────────
+                  ProductOffersComparator(productUuid: _p['uuid'] as String),
 
                   // ── Payment placeholder ──────────────────
                   _buildPaymentPlaceholder(),

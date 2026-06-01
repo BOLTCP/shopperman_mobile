@@ -32,6 +32,10 @@
 	<string>Профайл зураг сонгохын тулд галерей ашиглахыг зөвшөөрнө үү</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Профайл зураг хадгалахын тулд галерей ашиглахыг зөвшөөрнө үү</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Дуугаар хайлт хийхийн тулд микрофон ашиглахыг зөвшөөрнө үү</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Дуугаар хайлтыг текст болгохын тулд яриа таних ашиглана</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

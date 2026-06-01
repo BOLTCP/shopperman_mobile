@@ -336,6 +336,79 @@ class ProductService {
     }
   }
 
+  /// Comparator: all seller offers (platform + storefronts) for one canonical
+  /// product, cheapest first. Backed by the get_product_offers() RPC.
+  static Future<List<Map<String, dynamic>>> getProductOffers(String productUuid) async {
+    try {
+      final response = await Supabase.instance.client
+          .rpc('get_product_offers', params: {'p_product': productUuid});
+      return List<Map<String, dynamic>>.from(response as List);
+    } catch (e) {
+      print('Error fetching product offers: $e');
+      return [];
+    }
+  }
+
+  /// Voice/text search across selectable fields: name, tags, category, sku.
+  /// [field] one of 'all' | 'name' | 'tags' | 'category'.
+  static Future<List<Map<String, dynamic>>> searchProductsAdvanced(
+    String query, {
+    String field = 'all',
+  }) async {
+    try {
+      final q = query.trim();
+      if (q.isEmpty) return [];
+
+      const selectCols = '''
+        uuid, name, slug, brand_uuid, category_path, base_price, discount_price,
+        currency_text, stock_quantity, sku, specs, thumbnail_url, images_url, tags,
+        description, created_at, updated_at, category_path_string,
+        brands(uuid, brand_name, logo_url, slug)
+      ''';
+
+      final base = Supabase.instance.client.from('products').select(selectCols);
+
+      if (field == 'tags') {
+        final response = await base.contains('tags', [q]).order('created_at', ascending: false);
+        return List<Map<String, dynamic>>.from(response);
+      }
+
+      if (field == 'category') {
+        final response = await base
+            .ilike('category_path_string', '%$q%')
+            .order('created_at', ascending: false);
+        return List<Map<String, dynamic>>.from(response);
+      }
+
+      if (field == 'name') {
+        final response = await base
+            .ilike('name', '%$q%')
+            .order('created_at', ascending: false);
+        return List<Map<String, dynamic>>.from(response);
+      }
+
+      // 'all' — match name OR sku OR category path; union with tag matches.
+      final response = await base
+          .or('name.ilike.%$q%,sku.ilike.%$q%,category_path_string.ilike.%$q%')
+          .order('created_at', ascending: false);
+      final results = List<Map<String, dynamic>>.from(response);
+
+      // merge tag matches (dedupe by uuid)
+      final tagResp = await Supabase.instance.client
+          .from('products')
+          .select(selectCols)
+          .contains('tags', [q]);
+      final seen = results.map((e) => e['uuid']).toSet();
+      for (final r in List<Map<String, dynamic>>.from(tagResp)) {
+        if (!seen.contains(r['uuid'])) results.add(r);
+      }
+      return results;
+    } catch (e) {
+      print('Error in advanced search: $e');
+      return [];
+    }
+  }
+
   static Future<int> getProductStock({
     required String productUuid,
   }) async {

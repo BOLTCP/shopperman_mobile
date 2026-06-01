@@ -15,6 +15,7 @@ import 'package:shopperman_mobile/services/wishlist_service.dart';
 import 'package:shopperman_mobile/shared/widgets/payment_choice_dialog.dart';
 import 'package:shopperman_mobile/features/home/widgets/events_carousel.dart';
 import 'package:shopperman_mobile/features/home/profile_page.dart';
+import 'package:shopperman_mobile/shared/widgets/voice_search_sheet.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -67,6 +68,15 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     setState(() => _selectedIndex = index);
+  }
+
+  Future<void> _startVoiceSearch() async {
+    // Mongolian default; the sheet lets the user switch to English.
+    final text = await showVoiceSearch(context, lang: 'mn');
+    if (text == null || text.trim().isEmpty) return;
+    _searchCtrl.text = text.trim();
+    setState(() {});
+    await _performSearch(text.trim());
   }
 
   Future<void> _performSearch(String query) async {
@@ -173,7 +183,10 @@ class _HomePageState extends State<HomePage> {
                                   },
                                   child: const Icon(Icons.close_rounded, color: Colors.white54, size: 18),
                                 )
-                              : null,
+                              : GestureDetector(
+                                  onTap: _startVoiceSearch,
+                                  child: const Icon(Icons.mic_rounded, color: Colors.white70, size: 18),
+                                ),
                         ),
                         onChanged: (v) => setState(() {}),
                         onSubmitted: _performSearch,
