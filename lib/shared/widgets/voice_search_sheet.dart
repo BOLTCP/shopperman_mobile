@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 /// Opens a voice-search bottom sheet supporting English & Mongolian.
@@ -22,93 +23,65 @@ class _VoiceSearchSheet extends StatefulWidget {
 
 class _VoiceSearchSheetState extends State<_VoiceSearchSheet> {
   final SpeechToText _speech = SpeechToText();
-  bool _available = false;
-  bool _listening = false;
+  bool _speechEnabled = false;
   String _words = '';
-  String _status = '';
   late String _lang; // 'mn' | 'en'
-  List<LocaleName> _locales = [];
+  String? _selectedLocale;
 
-  // Common locale id candidates per language.
-  static const _candidates = {
-    'mn': ['mn_MN', 'mn-MN', 'mn'],
-    'en': ['en_US', 'en-US', 'en_GB', 'en'],
+  // Direct locale IDs per language.
+  static const _localeIds = {
+    'mn': 'mn-MN',
+    'en': 'en-US',
   };
 
   @override
   void initState() {
     super.initState();
     _lang = widget.initialLang;
-    _init();
+    _selectedLocale = _localeIds[_lang];
+    _initSpeech();
   }
 
-  Future<void> _init() async {
-    final ok = await _speech.initialize(
-      onStatus: (s) {
-        if (!mounted) return;
-        setState(() {
-          _status = s;
-          if (s == 'done' || s == 'notListening') _listening = false;
-        });
-      },
-      onError: (e) {
-        if (!mounted) return;
-        setState(() {
-          _status = 'error';
-          _listening = false;
-        });
-      },
-    );
-    if (!mounted) return;
-    _locales = ok ? await _speech.locales() : [];
-    setState(() => _available = ok);
-    if (ok) _startListening();
+  Future<void> _initSpeech() async {
+    _speechEnabled = await _speech.initialize();
+    if (mounted) setState(() {});
+    if (_speechEnabled) _startListening();
   }
 
-  String? _resolveLocaleId() {
-    final wanted = _candidates[_lang] ?? const [];
-    for (final w in wanted) {
-      final hit = _locales.where((l) => l.localeId.toLowerCase() == w.toLowerCase());
-      if (hit.isNotEmpty) return hit.first.localeId;
-    }
-    // fallback: any locale whose id starts with the language code
-    final pref = _locales.where((l) => l.localeId.toLowerCase().startsWith(_lang));
-    if (pref.isNotEmpty) return pref.first.localeId;
-    return null; // let the engine use device default
-  }
 
   Future<void> _startListening() async {
-    if (!_available) return;
-    setState(() {
-      _words = '';
-      _listening = true;
-    });
+    if (!_speechEnabled || _selectedLocale == null) return;
+    setState(() => _words = '');
     await _speech.listen(
-      listenOptions: SpeechListenOptions(
-        partialResults: true,
-        cancelOnError: true,
-        localeId: _resolveLocaleId(),
-      ),
-      onResult: (r) {
-        if (!mounted) return;
-        setState(() => _words = r.recognizedWords);
-        if (r.finalResult && _words.trim().isNotEmpty) {
-          Navigator.of(context).pop(_words.trim());
-        }
-      },
+      onResult: _onSpeechResult,
+      localeId: _selectedLocale,
     );
+    if (mounted) setState(() {});
   }
 
   Future<void> _stopAndSubmit() async {
     await _speech.stop();
+    print(_words);
     if (!mounted) return;
     Navigator.of(context).pop(_words.trim().isEmpty ? null : _words.trim());
+  }
+
+  void _onSpeechResult(SpeechRecognitionResult result) {
+    if (!mounted) return;
+    setState(() => _words = result.recognizedWords);
+    if (result.finalResult && _words.trim().isNotEmpty) {
+      Navigator.of(context).pop(_words.trim());
+    }
   }
 
   void _switchLang(String l) async {
     if (_lang == l) return;
     await _speech.stop();
-    setState(() => _lang = l);
+    setState(() {
+      _lang = l;
+      _selectedLocale = _localeIds[l];
+      _words = '';
+    });
     _startListening();
   }
 
@@ -117,6 +90,8 @@ class _VoiceSearchSheetState extends State<_VoiceSearchSheet> {
     _speech.stop();
     super.dispose();
   }
+
+  bool get _listening => _speech.isListening;
 
   @override
   Widget build(BuildContext context) {
@@ -166,10 +141,8 @@ class _VoiceSearchSheetState extends State<_VoiceSearchSheet> {
         const SizedBox(height: 18),
 
         Text(
-          !_available
-              ? (_status == 'error'
-                  ? (_lang == 'mn' ? 'Дуу хүлээн авах боломжгүй байна' : 'Speech recognition unavailable')
-                  : (_lang == 'mn' ? 'Бэлдэж байна...' : 'Preparing...'))
+          !_speechEnabled
+              ? (_lang == 'mn' ? 'Дуу хүлээн авах боломжгүй байна' : 'Speech recognition unavailable')
               : _listening
                   ? (_lang == 'mn' ? 'Сонсож байна...' : 'Listening...')
                   : (_lang == 'mn' ? 'Дахин оролдох бол дар' : 'Tap to try again'),
