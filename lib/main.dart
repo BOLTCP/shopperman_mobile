@@ -21,6 +21,7 @@ import 'features/orders/order_history_page.dart';
 import 'features/orders/order_detail_page.dart';
 import 'features/wishlist/wishlist_page.dart';
 import 'features/settings/settings_page.dart';
+import 'features/storefronts/storefront_home_page.dart';
 
 final themeController = ThemeController();
 
@@ -48,6 +49,7 @@ final GoRouter router = GoRouter(
       '/product_detail',
       '/user_filtered_page_navigation',
       '/filtered_page_navigation',
+      '/storefront_home',
     };
 
     if (isSplash) return null;
@@ -165,7 +167,9 @@ final GoRouter router = GoRouter(
         final extra = state.extra as Map<String, dynamic>? ?? {};
         return ProductDetailPage(
           productData: extra['productData'] as Map<String, dynamic>? ?? {},
-          categoryName: extra['categoryName'] as String,
+          categoryName: extra['categoryName'] as String? ?? '',
+          originStorefrontUuid: extra['originStorefrontUuid'] as String?,
+          originStorefrontName: extra['originStorefrontName'] as String?,
         );
       },
     ),
@@ -203,6 +207,14 @@ final GoRouter router = GoRouter(
       path: '/settings',
       name: 'settings',
       builder: (context, state) => const SettingsPage(),
+    ),
+    GoRoute(
+      path: '/storefront_home',
+      name: 'storefront_home',
+      builder: (context, state) {
+        final extra = state.extra as Map<String, dynamic>? ?? {};
+        return StorefrontHomePage(storefrontData: extra);
+      },
     ),
   ],
 );

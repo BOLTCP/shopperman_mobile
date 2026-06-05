@@ -1,13 +1,24 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../services/product_service.dart';
+import '../../../services/storefront_service.dart';
 
 /// Multi-seller price comparator. Shows every seller (platform + storefronts)
 /// offering the same canonical product, cheapest first — so a shopper can see
 /// e.g. iPhone 14 Pro Max at ₮1,450,000 (Store B) vs ₮1,500,000 (Store A).
 class ProductOffersComparator extends StatefulWidget {
   final String productUuid;
-  const ProductOffersComparator({super.key, required this.productUuid});
+
+  /// When arriving from a storefront homepage, pass its UUID here so that
+  /// storefront's offer row is visually highlighted (violet border + badge).
+  final String? highlightStorefrontUuid;
+
+  const ProductOffersComparator({
+    super.key,
+    required this.productUuid,
+    this.highlightStorefrontUuid,
+  });
 
   @override
   State<ProductOffersComparator> createState() => _ProductOffersComparatorState();
@@ -108,20 +119,41 @@ class _ProductOffersComparatorState extends State<ProductOffersComparator> {
     final stock = (o['stock_quantity'] as num?)?.toInt() ?? 0;
     final diff = price - cheapestPrice;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isCheapest
+    final sellerStorefrontUuid = o['storefront_uuid'] as String?;
+    final isHighlighted = !isPlatform &&
+        widget.highlightStorefrontUuid != null &&
+        sellerStorefrontUuid == widget.highlightStorefrontUuid;
+
+    final borderColor = isHighlighted
+        ? const Color(0xFF7C3AED)
+        : isCheapest
+            ? Colors.green.withValues(alpha: 0.5)
+            : Theme.of(context).dividerColor;
+    final bgColor = isHighlighted
+        ? const Color(0xFF7C3AED).withValues(alpha: 0.05)
+        : isCheapest
             ? Colors.green.withValues(alpha: 0.06)
-            : Theme.of(context).scaffoldBackgroundColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isCheapest ? Colors.green.withValues(alpha: 0.5) : Theme.of(context).dividerColor,
-          width: isCheapest ? 1.4 : 1,
+            : Theme.of(context).scaffoldBackgroundColor;
+
+    return GestureDetector(
+      onTap: isHighlighted && sellerStorefrontUuid != null
+          ? () async {
+              final router = GoRouter.of(context);
+              final sf = await StorefrontService.getStorefrontByUuid(sellerStorefrontUuid);
+              if (sf != null && mounted) {
+                router.push('/storefront_home', extra: sf);
+              }
+            }
+          : null,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor, width: isHighlighted ? 1.8 : (isCheapest ? 1.4 : 1)),
         ),
-      ),
-      child: Row(children: [
+        child: Row(children: [
         Container(
           width: 38,
           height: 38,
@@ -147,6 +179,17 @@ class _ProductOffersComparatorState extends State<ProductOffersComparator> {
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                   decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(20)),
                   child: const Text('Хамгийн хямд', style: TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
+              ],
+              if (isHighlighted) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF7C3AED), Color(0xFF4F46E5)]),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text('Таны дэлгүүр', style: TextStyle(fontSize: 9, color: Colors.white, fontWeight: FontWeight.bold)),
                 ),
               ],
             ]),
@@ -179,6 +222,7 @@ class _ProductOffersComparatorState extends State<ProductOffersComparator> {
             Text('+${_fmt(diff)}', style: const TextStyle(fontSize: 10, color: Colors.redAccent)),
         ]),
       ]),
+    ),
     );
   }
 }

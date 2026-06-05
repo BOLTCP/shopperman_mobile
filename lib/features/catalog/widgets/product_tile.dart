@@ -11,7 +11,16 @@ class UserProductBriefDescriptionTile extends StatefulWidget {
   final Map<String, dynamic>? productData;
   final String? categoryName;
   final bool? onSaleOnly;
-  const UserProductBriefDescriptionTile({super.key, this.productData, this.categoryName, this.onSaleOnly});
+  final String? originStorefrontUuid;
+  final String? originStorefrontName;
+  const UserProductBriefDescriptionTile({
+    super.key,
+    this.productData,
+    this.categoryName,
+    this.onSaleOnly,
+    this.originStorefrontUuid,
+    this.originStorefrontName,
+  });
 
   @override
   State<UserProductBriefDescriptionTile> createState() =>
@@ -152,6 +161,10 @@ class _UserProductBriefDescriptionTileState
             extra: {
               'productData': widget.productData,
               'categoryName': widget.categoryName,
+              if (widget.originStorefrontUuid != null)
+                'originStorefrontUuid': widget.originStorefrontUuid,
+              if (widget.originStorefrontName != null)
+                'originStorefrontName': widget.originStorefrontName,
             },
           );
         },

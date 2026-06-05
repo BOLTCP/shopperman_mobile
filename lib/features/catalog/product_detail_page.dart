@@ -9,11 +9,25 @@ import 'package:shopperman_mobile/services/wishlist_service.dart';
 import 'package:shopperman_mobile/services/review_service.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_offers_comparator.dart';
+import 'package:shopperman_mobile/services/storefront_service.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final Map<String, dynamic> productData;
   final String categoryName;
-  const ProductDetailPage({super.key, required this.productData, required this.categoryName});
+
+  /// If the user navigated here from a storefront homepage, pass the storefront's
+  /// UUID and display name so the comparator can highlight it and a banner can
+  /// offer a quick "back to store" shortcut.
+  final String? originStorefrontUuid;
+  final String? originStorefrontName;
+
+  const ProductDetailPage({
+    super.key,
+    required this.productData,
+    required this.categoryName,
+    this.originStorefrontUuid,
+    this.originStorefrontName,
+  });
 
   @override
   State<ProductDetailPage> createState() => _ProductDetailPageState();
@@ -612,8 +626,36 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   // ── SECTION 2: Price + qty + cart ────────
                   _buildPriceSection(),
 
+                  // ── Storefront origin banner ─────────────
+                  if (widget.originStorefrontUuid != null)
+                    GestureDetector(
+                      onTap: () async {
+                        final sf = await StorefrontService.getStorefrontByUuid(widget.originStorefrontUuid!);
+                        if (sf != null && context.mounted) context.push('/storefront_home', extra: sf);
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 0),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        color: const Color(0xFF7C3AED).withValues(alpha: 0.07),
+                        child: Row(children: [
+                          const Icon(Icons.storefront_rounded, size: 15, color: Color(0xFF7C3AED)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${widget.originStorefrontName ?? "Дэлгүүр"}-с үзэж байна',
+                              style: const TextStyle(fontSize: 12, color: Color(0xFF7C3AED), fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF7C3AED)),
+                        ]),
+                      ),
+                    ),
+
                   // ── Multi-seller comparator ──────────────
-                  ProductOffersComparator(productUuid: _p['uuid'] as String),
+                  ProductOffersComparator(
+                    productUuid: _p['uuid'] as String,
+                    highlightStorefrontUuid: widget.originStorefrontUuid,
+                  ),
 
                   // ── Payment placeholder ──────────────────
                   _buildPaymentPlaceholder(),

@@ -15,6 +15,7 @@ import 'package:shopperman_mobile/services/wishlist_service.dart';
 import 'package:shopperman_mobile/shared/widgets/payment_choice_dialog.dart';
 import 'package:shopperman_mobile/features/home/widgets/events_carousel.dart';
 import 'package:shopperman_mobile/features/home/profile_page.dart';
+import 'package:shopperman_mobile/features/storefronts/storefronts_browser_page.dart';
 import 'package:shopperman_mobile/shared/widgets/voice_search_sheet.dart';
 
 class HomePage extends StatefulWidget {
@@ -57,13 +58,14 @@ class _HomePageState extends State<HomePage> {
     return [
       const _DashboardPage(),
       const _SearchPage(),
+      const StorefrontsBrowserPage(),
       ProfilePage(userUuid: _userUuid),
     ];
   }
 
   void _onItemTapped(int index) {
-    // Require login for profile tab
-    if (index == 2 && !GuestService.isLoggedIn) {
+    // Require login for profile tab (now index 3)
+    if (index == 3 && !GuestService.isLoggedIn) {
       GuestService.showLoginPrompt(context, message: 'Бүртгэл хэсгийг ашиглахын тулд нэвтэрнэ үү.');
       return;
     }
@@ -255,13 +257,16 @@ class _HomePageState extends State<HomePage> {
           type: BottomNavigationBarType.fixed,
           items: const [
             BottomNavigationBarItem(
-              icon: Icon(Icons.home_rounded), 
+              icon: Icon(Icons.home_rounded),
               label: 'Нүүр'),
             BottomNavigationBarItem(
-              icon: Icon(Icons.shopping_basket_rounded), 
+              icon: Icon(Icons.shopping_basket_rounded),
               label: 'Дэлгүүр хэсэх'),
             BottomNavigationBarItem(
-              icon: Icon(Icons.person_rounded), 
+              icon: Icon(Icons.storefront_rounded),
+              label: 'Дэлгүүрүүд'),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_rounded),
               label: 'Бүртгэл'),
           ],
         ),
