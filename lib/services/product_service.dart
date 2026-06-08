@@ -303,7 +303,8 @@ class ProductService {
             created_by_entity_type,
             created_by_storefront_uuid,
             brands(uuid, brand_name, logo_url, slug),
-            category_path_string
+            category_path_string,
+            created_by_storefront_uuid
           ''');
 
       if (categoryFilters != null && categoryFilters.isNotEmpty) {

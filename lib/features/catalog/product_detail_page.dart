@@ -10,6 +10,7 @@ import 'package:shopperman_mobile/services/review_service.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_offers_comparator.dart';
 import 'package:shopperman_mobile/services/storefront_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final Map<String, dynamic> productData;
@@ -54,6 +55,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   List<String> _itemsFav = [];
   bool? productIsFavoutire = false;
   bool itemAdded = false;
+
+  // Resolved display data
+  String? _resolvedCategoryName;
+  Map<String, dynamic>? _publisherStorefront;
 
   // ── Parsed fields ───────────────────────────────────────
   late final Map<String, dynamic> _p;
@@ -100,6 +105,43 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     _loadReviews();
     _fetchFavourites();
     _fetchStock();
+    _loadCategoryName();
+    _loadPublisher();
+  }
+
+  Future<void> _loadCategoryName() async {
+    final path = _categoryPath;
+    if (path == null || path.isEmpty) return;
+    final db = Supabase.instance.client;
+    if (_p['created_by_entity_type'] == 'store_front') {
+      final res = await db
+          .from('storefront_categories')
+          .select('cat_name')
+          .eq('path_string', path)
+          .maybeSingle();
+
+      if (res != null && res['cat_name'] != null && mounted) {
+        setState(() => _resolvedCategoryName = res['cat_name'] as String);
+        return;
+      }
+    }
+    
+    final res = await db
+        .from('categories')
+        .select('cat_name')
+        .eq('path_string', path)
+        .maybeSingle();
+    if (res != null && res['cat_name'] != null && mounted) {
+      setState(() => _resolvedCategoryName = res['cat_name'] as String);
+    }
+  }
+
+  Future<void> _loadPublisher() async {
+    if (widget.originStorefrontUuid != null && widget.originStorefrontName != null) return;
+    final sfUuid = _p['created_by_storefront_uuid'] as String?;
+    if (sfUuid == null) return;
+    final sf = await StorefrontService.getStorefrontByUuid(sfUuid);
+    if (sf != null && mounted) setState(() => _publisherStorefront = sf);
   }
 
   Future<void> _fetchStock() async {
@@ -576,9 +618,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: Colors.white)),
-                        if (widget.categoryName.isNotEmpty)
+                        if ((_resolvedCategoryName ?? widget.categoryName).isNotEmpty)
                           Text(
-                            widget.categoryName,
+                            _resolvedCategoryName ?? widget.categoryName,
                             style: TextStyle(
                                 fontSize: 10,
                                 color: Colors.white.withValues(alpha: 0.65)),
@@ -626,11 +668,15 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   // ── SECTION 2: Price + qty + cart ────────
                   _buildPriceSection(),
 
-                  // ── Storefront origin banner ─────────────
-                  if (widget.originStorefrontUuid != null)
-                    GestureDetector(
+                  // ── Storefront origin / publisher banner ─────────────
+                  Builder(builder: (_) {
+                    final sfUuid = widget.originStorefrontUuid ?? (_p['created_by_storefront_uuid'] as String?);
+                    final sfName = widget.originStorefrontName ?? (_publisherStorefront?['name'] as String?) ?? (_publisherStorefront?['store_name'] as String?);
+                    final fromNavigation = widget.originStorefrontUuid != null;
+                    if (sfUuid == null) return const SizedBox.shrink();
+                    return GestureDetector(
                       onTap: () async {
-                        final sf = await StorefrontService.getStorefrontByUuid(widget.originStorefrontUuid!);
+                        final sf = _publisherStorefront ?? await StorefrontService.getStorefrontByUuid(sfUuid);
                         if (sf != null && context.mounted) context.push('/storefront_home', extra: sf);
                       },
                       child: Container(
@@ -642,14 +688,17 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              '${widget.originStorefrontName ?? "Дэлгүүр"}-с үзэж байна',
+                              fromNavigation
+                                  ? '${sfName ?? "Дэлгүүр"}-с үзэж байна'
+                                  : 'Борлуулагч: ${sfName ?? "Дэлгүүр"}',
                               style: const TextStyle(fontSize: 12, color: Color(0xFF7C3AED), fontWeight: FontWeight.w600),
                             ),
                           ),
                           const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF7C3AED)),
                         ]),
                       ),
-                    ),
+                    );
+                  }),
 
                   // ── Multi-seller comparator ──────────────
                   ProductOffersComparator(
@@ -914,8 +963,8 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 height: 1.3)),
         const SizedBox(height: 6),
         Row(children: [
-          if (widget.categoryName.isNotEmpty) ...[
-            Text(widget.categoryName,
+          if ((_resolvedCategoryName ?? widget.categoryName).isNotEmpty) ...[
+            Text(_resolvedCategoryName ?? widget.categoryName,
                 style: TextStyle(
                     fontSize: 13, color: Theme.of(context).textTheme.labelSmall?.color)),
             const SizedBox(width: 8),

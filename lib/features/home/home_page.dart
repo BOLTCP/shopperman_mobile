@@ -475,6 +475,7 @@ class _DashboardPageState extends State<_DashboardPage> {
   Map<String, dynamic>? _paymentMethod;
   bool _paymentLoading = false;
   List<Map<String, String>> _availableCategories = [];
+  Map<String, String> _categoryNameCache = {};
 
   @override
   void initState() {
@@ -530,9 +531,38 @@ class _DashboardPageState extends State<_DashboardPage> {
         categoryFilters: _selectedCategories.isNotEmpty ? _selectedCategories.toList() : null,
         onSaleOnly: _onSaleOnly,
       );
-      if (mounted) setState(() { _products = results; _isLoading = false; });
+      if (mounted) {
+        setState(() { _products = results; _isLoading = false; });
+        _resolveStorefrontCategories(results);
+      }
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _resolveStorefrontCategories(List<Map<String, dynamic>> products) async {
+    final sfPaths = products
+        .where((p) => p['created_by_storefront_uuid'] != null)
+        .map((p) => p['category_path_string'] as String?)
+        .whereType<String>()
+        .toSet();
+    if (sfPaths.isEmpty) return;
+
+    final db = Supabase.instance.client;
+    final res = await db
+        .from('storefront_categories')
+        .select('*')
+        .eq('path_string', 'appliances.gaming');
+    print('asdfasfsfasfasfd $res');
+
+    if (mounted) {
+      final cache = <String, String>{};
+      for (final row in res) {
+        final path = row['path_string'] as String?;
+        final name = row['cat_name'] as String?;
+        if (path != null && name != null) cache[path] = name;
+      }
+      setState(() => _categoryNameCache = {..._categoryNameCache, ...cache});
     }
   }
 
@@ -1076,10 +1106,11 @@ class _DashboardPageState extends State<_DashboardPage> {
           itemBuilder: (context, index) {
             final catPath = categoryKeys[index];
             final products = grouped[catPath]!;
-            final catName = _availableCategories.firstWhere(
-              (cat) => cat['path'] == catPath,
-              orElse: () => {'path': catPath, 'name': catPath},
-            )['name'];
+            final catName = _categoryNameCache[catPath]
+                ?? _availableCategories.firstWhere(
+                     (cat) => cat['path'] == catPath,
+                     orElse: () => {'path': catPath, 'name': catPath},
+                   )['name'];
             final catId = _availableCategories.firstWhere(
               (cat) => cat['cat_name'] == catName,
               orElse: () => {'cat_name': catName!, 'uuid': ''}
