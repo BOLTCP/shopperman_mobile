@@ -66,6 +66,7 @@ class _WishlistPageState extends State<WishlistPage> {
       await CartService.addToCart(
         productUuid: product['uuid'] as String,
         productName: product['name'] as String? ?? '',
+        storeFrontUuid: product['created_by_storefront_uuid'] as String?,
         basePrice: (product['base_price'] as num?)?.toDouble() ?? 0,
         discountPrice: (product['discount_price'] as num?)?.toDouble(),
         thumbnailUrl: product['thumbnail_url'] as String?,
@@ -162,7 +163,7 @@ class _WishlistPageState extends State<WishlistPage> {
         onTap: () {
           context.push('/product_detail', 
             extra: {'productData': product,
-                    'categoryName': 'Бизнесийн зөөврийн компьютер',
+                    'categoryName': product['category']?['cat_name'] as String?,
                     }
           );
         },

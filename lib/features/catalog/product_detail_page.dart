@@ -59,6 +59,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   // Resolved display data
   String? _resolvedCategoryName;
   Map<String, dynamic>? _publisherStorefront;
+  String? _resolvedStorefrontUuid;
 
   // ── Parsed fields ───────────────────────────────────────
   late final Map<String, dynamic> _p;
@@ -110,36 +111,50 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   Future<void> _loadCategoryName() async {
-    final path = _categoryPath;
-    if (path == null || path.isEmpty) return;
-    final db = Supabase.instance.client;
-    if (_p['created_by_entity_type'] == 'store_front') {
+    if (_p['categoryName'] != null) {
+      setState(() => _resolvedCategoryName = _p['categoryName'] as String);
+      return;
+    } else {
+      final path = _categoryPath;
+      if (path == null || path.isEmpty) return;
+      final db = Supabase.instance.client;
       final res = await db
-          .from('storefront_categories')
+          .from('categories')
           .select('cat_name')
           .eq('path_string', path)
           .maybeSingle();
-
       if (res != null && res['cat_name'] != null && mounted) {
         setState(() => _resolvedCategoryName = res['cat_name'] as String);
-        return;
       }
-    }
-    
-    final res = await db
-        .from('categories')
-        .select('cat_name')
-        .eq('path_string', path)
-        .maybeSingle();
-    if (res != null && res['cat_name'] != null && mounted) {
-      setState(() => _resolvedCategoryName = res['cat_name'] as String);
     }
   }
 
   Future<void> _loadPublisher() async {
-    if (widget.originStorefrontUuid != null && widget.originStorefrontName != null) return;
-    final sfUuid = _p['created_by_storefront_uuid'] as String?;
+    String? sfUuid = widget.originStorefrontUuid
+        ?? (_p['created_by_storefront_uuid'] as String?)
+        ?? (_p['originStorefrontUuid'] as String?);
+
+    // Fallback: product data may not carry created_by_storefront_uuid
+    // (e.g. manually constructed productData from cart/wishlist). Fetch from DB.
+    if (sfUuid == null) {
+      final productUuid = _p['uuid'] as String?;
+      if (productUuid != null && productUuid.isNotEmpty) {
+        try {
+          final row = await Supabase.instance.client
+              .from('products')
+              .select('created_by_storefront_uuid')
+              .eq('uuid', productUuid)
+              .maybeSingle();
+          sfUuid = row?['created_by_storefront_uuid'] as String?;
+        } catch (_) {}
+      }
+    }
+
     if (sfUuid == null) return;
+
+    // Expose UUID immediately so the hero container renders before full data loads
+    if (mounted) setState(() => _resolvedStorefrontUuid = sfUuid);
+
     final sf = await StorefrontService.getStorefrontByUuid(sfUuid);
     if (sf != null && mounted) setState(() => _publisherStorefront = sf);
   }
@@ -443,6 +458,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       await CartService.addToCart(
         productUuid: _p['uuid'] as String,
         productName: _name,
+        storeFrontUuid: _p['created_by_storefront_uuid'] as String?,
         basePrice: _base,
         discountPrice: _disc,
         thumbnailUrl: _p['thumbnail_url'] as String?,
@@ -501,6 +517,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       await CartService.addToCart(
         productUuid: _p['uuid'] as String,
         productName: _name,
+        storeFrontUuid: _p['created_by_storefront_uuid'] as String?,
         basePrice: _base,
         discountPrice: _disc,
         thumbnailUrl: _p['thumbnail_url'] as String?,
@@ -662,43 +679,21 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                   // ── Product title + codes ────────────────
                   _buildTitleSection(),
 
+                  // ── Storefront hero (when opened from a store) ───────
+                  if (widget.originStorefrontUuid != null ||
+                      (_p['created_by_storefront_uuid'] as String?)?.isNotEmpty == true ||
+                      (_p['originStorefrontUuid'] as String?)?.isNotEmpty == true ||
+                      _resolvedStorefrontUuid != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: _buildStorefrontHero(),
+                    ),
+
                   // ── Info chips ───────────────────────────
                   _buildInfoChips(),
 
                   // ── SECTION 2: Price + qty + cart ────────
                   _buildPriceSection(),
-
-                  // ── Storefront origin / publisher banner ─────────────
-                  Builder(builder: (_) {
-                    final sfUuid = widget.originStorefrontUuid ?? (_p['created_by_storefront_uuid'] as String?);
-                    final sfName = widget.originStorefrontName ?? (_publisherStorefront?['name'] as String?) ?? (_publisherStorefront?['store_name'] as String?);
-                    final fromNavigation = widget.originStorefrontUuid != null;
-                    if (sfUuid == null) return const SizedBox.shrink();
-                    return GestureDetector(
-                      onTap: () async {
-                        final sf = _publisherStorefront ?? await StorefrontService.getStorefrontByUuid(sfUuid);
-                        if (sf != null && context.mounted) context.push('/storefront_home', extra: sf);
-                      },
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 0),
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                        color: const Color(0xFF7C3AED).withValues(alpha: 0.07),
-                        child: Row(children: [
-                          const Icon(Icons.storefront_rounded, size: 15, color: Color(0xFF7C3AED)),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              fromNavigation
-                                  ? '${sfName ?? "Дэлгүүр"}-с үзэж байна'
-                                  : 'Борлуулагч: ${sfName ?? "Дэлгүүр"}',
-                              style: const TextStyle(fontSize: 12, color: Color(0xFF7C3AED), fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF7C3AED)),
-                        ]),
-                      ),
-                    );
-                  }),
 
                   // ── Multi-seller comparator ──────────────
                   ProductOffersComparator(
@@ -762,6 +757,163 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
       ),
     );
   }
+
+  // ─────────────────────────────────────────────────────────
+  // Storefront hero card
+  // ─────────────────────────────────────────────────────────
+
+  Widget _sfBadge(String label, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: color.withValues(alpha: 0.3)),
+    ),
+    child: Text(label, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: color)),
+  );
+
+  Widget _buildStorefrontHero() {
+    final sf      = _publisherStorefront;
+    final sfUuid  = widget.originStorefrontUuid
+        ?? (_p['created_by_storefront_uuid'] as String?)
+        ?? (_p['originStorefrontUuid'] as String?)
+        ?? _resolvedStorefrontUuid;
+    if (sfUuid == null) return const SizedBox.shrink();
+
+    final thumbUrl  = sf?['thumbnail_url'] as String?;
+    final bannerUrl = sf?['banner_url']    as String?;
+    final sfName    = widget.originStorefrontName
+        ?? sf?['store_name']    as String?
+        ?? sf?['business_name'] as String?
+        ?? 'Дэлгүүр';
+    final bizName   = sf?['business_name'] as String?;
+    final desc      = sf?['description']   as String?;
+    final plan      = ((sf?['membership_type'] as String?) ?? 'starter').toUpperCase();
+    final status    = (sf?['status']        as String?)   ?? 'active';
+    final contact   = sf?['contact']        as String?;
+    final createdAt = (sf?['created_at']    as String?   ?? '').split('T').first;
+
+    return GestureDetector(
+      onTap: () async {
+        final sfData = sf ?? await StorefrontService.getStorefrontByUuid(sfUuid);
+        if (sfData != null && context.mounted) context.push('/storefront_home', extra: sfData);
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: Theme.of(context).cardColor,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.25)),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 3))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Banner ──────────────────────────────────────────
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              child: bannerUrl != null
+                  ? Image.network(bannerUrl, height: 90, width: double.infinity, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _storeBannerFallback())
+                  : _storeBannerFallback(),
+            ),
+            // ── Info row ─────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    // Thumbnail
+                    Container(
+                      width: 46, height: 46,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF7C3AED).withValues(alpha: 0.35), width: 2),
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: thumbUrl != null
+                            ? Image.network(thumbUrl, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.storefront_rounded, color: Color(0xFF4F46E5), size: 24))
+                            : const Icon(Icons.storefront_rounded, color: Color(0xFF4F46E5), size: 24),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(sfName,
+                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800,
+                              color: Theme.of(context).textTheme.titleMedium?.color)),
+                          if (bizName != null && bizName != sfName)
+                            Text(bizName,
+                              style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
+                          const SizedBox(height: 4),
+                          Row(children: [
+                            _sfBadge(plan, const Color(0xFF7C3AED)),
+                            const SizedBox(width: 5),
+                            _sfBadge(
+                              status == 'active' ? 'ИДЭВХТЭЙ' : status.toUpperCase(),
+                              status == 'active' ? Colors.green : Colors.orange,
+                            ),
+                          ]),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_ios_rounded, size: 13, color: Color(0xFF7C3AED)),
+                  ]),
+                  // ── Description ───────────────────────────────
+                  if (desc != null && desc.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(desc,
+                      maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor, height: 1.45)),
+                  ],
+                  // ── Metadata row ──────────────────────────────
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 14, runSpacing: 4, children: [
+                    if (contact != null)
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.phone_rounded, size: 12, color: Color(0xFF4F46E5)),
+                        const SizedBox(width: 4),
+                        Text(contact, style: const TextStyle(fontSize: 11, color: Color(0xFF4F46E5))),
+                      ]),
+                    if (createdAt.isNotEmpty)
+                      Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.calendar_today_rounded, size: 12, color: Color(0xFF64748B)),
+                        const SizedBox(width: 4),
+                        Text(createdAt, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                      ]),
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.storefront_rounded, size: 12, color: Color(0xFF64748B)),
+                      const SizedBox(width: 4),
+                      Text('Дэлгүүрийн бүтээгдэхүүн', style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
+                    ]),
+                  ]),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _storeBannerFallback() => Container(
+    height: 90,
+    decoration: const BoxDecoration(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      gradient: LinearGradient(
+        colors: [Color(0xFF312E81), Color(0xFF4F46E5), Color(0xFF7C3AED)],
+        begin: Alignment.centerLeft, end: Alignment.centerRight,
+      ),
+    ),
+    child: const Center(
+      child: Icon(Icons.storefront_rounded, color: Colors.white38, size: 36),
+    ),
+  );
 
   // ─────────────────────────────────────────────────────────
   // Section builders

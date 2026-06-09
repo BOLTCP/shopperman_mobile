@@ -12,6 +12,8 @@ class UserFilteredPageNavigation extends StatefulWidget {
   final String categoryName;
   final String? categoryPath;
   final String? selectedBrand;
+  final String? storefrontUuid;
+  final String? storefrontName;
 
   const UserFilteredPageNavigation({
     super.key,
@@ -19,6 +21,8 @@ class UserFilteredPageNavigation extends StatefulWidget {
     required this.categoryName,
     this.categoryPath,
     this.selectedBrand,
+    this.storefrontUuid,
+    this.storefrontName,
   });
 
   @override
@@ -34,8 +38,9 @@ class _UserFilteredPageNavigationState
   bool _isLoading = true;
   String _sortOrder = '';
   
-  // Filter states
-  RangeValues _priceRange = const RangeValues(0, 10000000);
+  // Filter states — ceiling is set to 1B initially so no product is hidden
+  // before _collectAvailableTags runs and discovers the real max price.
+  RangeValues _priceRange = const RangeValues(0, 1000000000);
   bool _onlyInStock = false;
   bool _onlyDiscounted = false;
   Set<String> _selectedTags = {};
@@ -87,48 +92,51 @@ class _UserFilteredPageNavigationState
 
   @override
   void initState() {
+    print(widget.storefrontUuid);
+    print(widget.storefrontName);
     super.initState();
     _loadProducts();
   }
 
   Future<void> _loadProducts() async {
-
     setState(() => _isLoading = true);
     try {
       final products = await ProductService.getProductsByCategoryPath(
-          widget.categoryPath ?? '', widget.selectedBrand ?? '');
-        
+          widget.categoryPath ?? '', widget.selectedBrand ?? '',
+          storefrontUuid: widget.storefrontUuid);
+
       if (mounted) {
         setState(() {
           _allProducts
             ..clear()
             ..addAll(products);
           _isLoading = false;
+          _collectAvailableTags(); // always update price range after loading
         });
       }
-
-      if (widget.selectedBrand != null) {
-        await _resolveBrandSlug(widget.selectedBrand!);
-      }
-
-      final data = await WishlistService.getWishlist();
-      
-      if (mounted) {
-        setState(() {
-          _itemsFav = data.map((item) => item['product_uuid'] as String).toList();
-          _collectAvailableTags();
-        });
-      }
-
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content:
-                  Text('Бүтээгдэхүүнийг ачааллахад алдаа гарлаа: $e')),
+          SnackBar(content: Text('Бүтээгдэхүүнийг ачааллахад алдаа гарлаа: $e')),
         );
       }
+      return;
+    }
+
+    // Brand slug + wishlist are secondary — errors here must not affect the grid
+    if (widget.selectedBrand != null && widget.selectedBrand!.isNotEmpty) {
+      await _resolveBrandSlug(widget.selectedBrand!);
+    }
+    try {
+      final data = await WishlistService.getWishlist();
+      if (mounted) {
+        setState(() {
+          _itemsFav = data.map((item) => item['product_uuid'] as String).toList();
+        });
+      }
+    } catch (_) {
+      // Not authenticated — wishlist unavailable; products still display
     }
   }
 
@@ -301,6 +309,8 @@ class _UserFilteredPageNavigationState
                             key: ValueKey(product['uuid'] ?? i),
                             productData: product,
                             categoryName: widget.categoryName,
+                            originStorefrontUuid: widget.storefrontUuid,
+                            originStorefrontName: widget.storefrontName,
                           );
                         },
                       ),

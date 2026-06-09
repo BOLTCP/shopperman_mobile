@@ -183,6 +183,8 @@ final GoRouter router = GoRouter(
           categoryName: extra['categoryName'] as String? ?? '',
           categoryPath: extra['categoryPath'] as String?,
           selectedBrand: extra['selectedBrand'] as String? ?? '',
+          storefrontUuid: extra['storefrontUuid'] as String?,
+          storefrontName: extra['storefrontName'] as String?,
         );
       },
     ),

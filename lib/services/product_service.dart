@@ -1,77 +1,52 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProductService {
+  static const _productSelect = '''
+    uuid, name, slug, brand_uuid, category_path,
+    base_price, discount_price, currency_text, stock_quantity, sku,
+    specs, thumbnail_url, images_url, tags, description,
+    created_at, updated_at, created_by_entity_type, created_by_storefront_uuid,
+    brands(uuid, brand_name, logo_url, slug), category_path_string
+  ''';
+
   static Future<List<Map<String, dynamic>>> getProductsByCategoryPath(
     String categoryPath,
-    String selectedBrand,
-    ) async {
+    String selectedBrand, {
+    String? storefrontUuid,
+  }) async {
     try {
-      if (categoryPath.isEmpty) {
+      if (categoryPath.isEmpty && (storefrontUuid == null || storefrontUuid.isEmpty)) {
         return [];
       }
-      if (selectedBrand != '') {
-        final response = await Supabase.instance.client
-          .from('products')
-          .select('''
-            uuid,
-            name,
-            slug,
-            brand_uuid,
-            category_path,
-            base_price,
-            discount_price,
-            currency_text,
-            stock_quantity,
-            sku,
-            specs,
-            thumbnail_url,
-            images_url,
-            tags,
-            description,
-            created_at,
-            updated_at,
-            created_by_entity_type,
-            created_by_storefront_uuid,
-            brands(uuid, brand_name, logo_url, slug),
-            category_path_string
-          ''')
-          .eq('category_path_string', categoryPath)
-          .eq('brand_uuid', selectedBrand)
-          .order('created_at', ascending: false);
-          
-        return response;
-      } else {
-        final response = await Supabase.instance.client
-          .from('products')
-          .select('''
-            uuid,
-            name,
-            slug,
-            brand_uuid,
-            category_path,
-            base_price,
-            discount_price,
-            currency_text,
-            stock_quantity,
-            sku,
-            specs,
-            thumbnail_url,
-            images_url,
-            tags,
-            description,
-            created_at,
-            updated_at,
-            created_by_entity_type,
-            created_by_storefront_uuid,
-            brands(uuid, brand_name, logo_url, slug),
-            category_path_string
-          ''')
-          .eq('category_path_string', categoryPath)
-          .order('created_at', ascending: false);
-          
-        return response;
+
+      if (storefrontUuid != null && storefrontUuid.isNotEmpty) {
+        var query = Supabase.instance.client
+            .from('products')
+            .select(_productSelect)
+            .eq('created_by_storefront_uuid', storefrontUuid)
+            .eq('created_by_entity_type', 'store_front');
+        if (categoryPath.isNotEmpty) {
+          query = query.or(
+            'category_path_string.eq.$categoryPath,category_path_string.like.${categoryPath}.%',
+          );
+        }
+        return await query.order('created_at', ascending: false);
       }
-      
+
+      if (selectedBrand != '') {
+        return await Supabase.instance.client
+            .from('products')
+            .select(_productSelect)
+            .eq('category_path_string', categoryPath)
+            .eq('brand_uuid', selectedBrand)
+            .order('created_at', ascending: false);
+      } else {
+        return await Supabase.instance.client
+            .from('products')
+            .select(_productSelect)
+            .eq('category_path_string', categoryPath)
+            .order('created_at', ascending: false);
+      }
     } catch (e) {
       print('Error fetching products by category path: $e');
       return [];

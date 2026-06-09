@@ -551,9 +551,8 @@ class _DashboardPageState extends State<_DashboardPage> {
     final db = Supabase.instance.client;
     final res = await db
         .from('storefront_categories')
-        .select('*')
-        .eq('path_string', 'appliances.gaming');
-    print('asdfasfsfasfasfd $res');
+        .select('path_string, cat_name')
+        .inFilter('path_string', sfPaths.toList());
 
     if (mounted) {
       final cache = <String, String>{};

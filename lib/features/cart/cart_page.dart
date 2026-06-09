@@ -19,6 +19,8 @@ class _CartItem {
   final int stock;
   final String? brandName;
   final String? categoryPathString;
+  final String? storeFrontUuid;
+  final String? categoryName;
 
   _CartItem({
     required this.productUuid,
@@ -31,6 +33,8 @@ class _CartItem {
     required this.stock,
     this.brandName,
     this.categoryPathString,
+    this.storeFrontUuid,
+    this.categoryName,
   });
 
   double get effectivePrice => discountPrice ?? basePrice;
@@ -89,6 +93,11 @@ class _CartPageState extends State<CartPage> {
         final uuid = item['product_uuid'] as String;
         final pData = productMap[uuid];
         final brands = pData?['brands'] as Map<String, dynamic>?;
+        // Prefer injected category_name from storefront_categories; fall back to path string
+        final categoryDisplay = item['category_path_string'] as String?
+            ?? pData?['category_path_string'] as String?;
+        final categoryNameDisplay = item['category_name'] as String?;
+
         return _CartItem(
           productUuid: uuid,
           name: item['name'] as String? ?? '',
@@ -99,8 +108,9 @@ class _CartPageState extends State<CartPage> {
           quantity: (item['quantity'] as int?) ?? 1,
           stock: (pData?['stock_quantity'] as int?) ?? 0,
           brandName: brands?['brand_name'] as String?,
-          categoryPathString:
-              pData?['category_path_string'] as String?,
+          categoryPathString: categoryDisplay,
+          storeFrontUuid: item['storefront_uuid'] as String?, 
+          categoryName: categoryNameDisplay,
         );
       }).toList();
 
@@ -387,6 +397,7 @@ class _CartPageState extends State<CartPage> {
   void _navigateToDetail(_CartItem item) {
     context.push('/product_detail', extra: {
       'productData': {
+        'categoryName': item.categoryName,
         'uuid': item.productUuid,
         'name': item.name,
         'base_price': item.basePrice,
@@ -398,6 +409,7 @@ class _CartPageState extends State<CartPage> {
         'stock_quantity': item.stock,
         'specs': <String, dynamic>{},
         'brands': {'brand_name': item.brandName, 'logo_url': null},
+        'originStorefrontUuid': item.storeFrontUuid,
       },
     });
   }

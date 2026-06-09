@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shopperman_mobile/services/category_service.dart';
 import 'package:shopperman_mobile/services/category_tree_state.dart';
 import 'package:shopperman_mobile/shared/utils/category_icon_delegator.dart';
+import 'package:shopperman_mobile/services/storefront_service.dart';
 
 class CategoryNode {
   final String id;
@@ -37,6 +38,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
   List<CategoryNode> _treeNodes = [];
   bool _isLoading = true;
   final CategoryTreeState _treeState = CategoryTreeState(); // Persistent state
+  final Map<String, List<Map<String, dynamic>>> _inheritingSfData = {};
 
   @override
   void initState() {
@@ -199,6 +201,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
         if (isExpanded) {
           _treeState.collapseNode(node.id);
           node.children.clear();
+          _inheritingSfData.remove(node.id);
         } else {
           _treeState.expandNode(node.id);
           await _loadChildrenForNode(node);
@@ -356,11 +359,14 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
             children: parentNode.children.map(_buildDepth1Chip).toList(),
           ),
         ),
-        for (final expandedChild in expandedChildren)
+        for (final expandedChild in expandedChildren) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
             child: _buildDepth2Section(expandedChild),
           ),
+          _buildSfInheritedSection(expandedChild.id),
+        ],
+        _buildSfInheritedSection(parentNode.id),
         const SizedBox(height: 10),
       ],
     );
@@ -377,6 +383,7 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
         if (isExpanded) {
           _treeState.collapseNode(node.id);
           node.children.clear();
+          _inheritingSfData.remove(node.id);
         } else {
           _treeState.expandNode(node.id);
           await _loadChildrenForNode(node);
@@ -547,6 +554,168 @@ class _CategoryInfoWidgetState extends State<CategoryInfoWidget> {
     } catch (e) {
       debugPrint('Error loading children: $e');
     }
+
+    try {
+      final sfData = await StorefrontService.getStorefrontsInheritingCategory(parentNode.id);
+      if (mounted && sfData.isNotEmpty) {
+        setState(() {
+          _inheritingSfData[parentNode.id] = sfData;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading SF-inherited categories: $e');
+    }
+  }
+
+  Widget _buildSfInheritedSection(String nodeId) {
+    final sfGroups = _inheritingSfData[nodeId];
+    if (sfGroups == null || sfGroups.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          height: 1,
+          margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+          color: const Color(0xFF7C3AED).withOpacity(0.12),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFF7C3AED).withOpacity(0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFF7C3AED).withOpacity(0.2)),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.storefront_rounded, size: 11, color: Color(0xFF7C3AED)),
+                SizedBox(width: 4),
+                Text(
+                  'Дэлгүүрийн ангилал',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF7C3AED),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        for (final sfGroup in sfGroups) _buildSfGroup(sfGroup),
+      ],
+    );
+  }
+
+  Widget _buildSfGroup(Map<String, dynamic> sfGroup) {
+    final sfUuid = sfGroup['storefrontUuid'] as String? ?? '';
+    final sfName = sfGroup['storefrontName'] as String? ?? sfUuid;
+    final thumbnail = sfGroup['storefrontThumbnail'] as String?;
+    final categories = (sfGroup['categories'] as List).cast<Map<String, dynamic>>();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            onTap: () => context.push('/storefront_home', extra: {
+              'uuid': sfUuid,
+              'store_name': sfName,
+              'thumbnail_url': thumbnail,
+            }),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF7C3AED).withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: thumbnail != null && thumbnail.isNotEmpty
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.network(
+                            thumbnail,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(
+                              Icons.storefront_rounded,
+                              size: 11,
+                              color: Color(0xFF7C3AED),
+                            ),
+                          ),
+                        )
+                      : const Icon(Icons.storefront_rounded, size: 11, color: Color(0xFF7C3AED)),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  sfName,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF7C3AED),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.arrow_forward_ios_rounded, size: 9, color: Color(0xFF7C3AED)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: categories
+                .map((cat) => _buildSfCategoryChip(cat, sfUuid, sfName))
+                .toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSfCategoryChip(
+    Map<String, dynamic> cat,
+    String sfUuid,
+    String sfName,
+  ) {
+    return GestureDetector(
+      onTap: () => context.push('/user_filtered_page_navigation', extra: {
+        'categoryId': cat['uuid'] as String? ?? '',
+        'categoryName': cat['cat_name'] as String? ?? '',
+        'categoryPath': cat['path_string'] as String?,
+        'storefrontUuid': sfUuid,
+        'storefrontName': sfName,
+      }),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(9, 6, 9, 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF7C3AED).withOpacity(0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF7C3AED).withOpacity(0.2)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.storefront_rounded, size: 11, color: Color(0xFF7C3AED)),
+            const SizedBox(width: 4),
+            Text(
+              cat['cat_name'] as String? ?? '—',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+                color: Color(0xFF7C3AED),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override

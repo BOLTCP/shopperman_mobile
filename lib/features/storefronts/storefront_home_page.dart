@@ -31,7 +31,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
   bool _splashLoading = true;
 
   // ── Categories tab (2) ────────────────────────────────────────────────────
-  List<Map<String, dynamic>> _categories = [];
+  List<Map<String, dynamic>> _storefrontCategories = [];
 
   // ── Products tab (1) ─────────────────────────────────────────────────────
   List<Map<String, dynamic>> _allProducts = [];
@@ -61,11 +61,11 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
       StorefrontService.getStorefrontProducts(_uuid, limit: 40),
       StorefrontService.getStorefrontCategories(_uuid),
     ]);
-    print(results[1]);
+
     if (mounted) {
       setState(() {
         _splashProducts = results[0];
-        _categories = results[1];
+        _storefrontCategories = results[1];
         _splashLoading = false;
       });
     }
@@ -110,7 +110,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
     });
   }
 
-  void _goToShop({String? categoryId, String? categoryName}) {
+  void _goToShop({String? categoryId, String? categoryName, String? categoryPath}) {
     context.push(
       '/user_filtered_page_navigation',
       extra: {
@@ -118,6 +118,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
         'storefrontName': _name,
         if (categoryId != null) 'categoryId': categoryId,
         if (categoryName != null) 'categoryName': categoryName,
+        if (categoryPath != null) 'categoryPath': categoryPath,
       },
     );
   }
@@ -215,7 +216,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
   // ── Tab 2: Categories ─────────────────────────────────────────────────────
 
   Widget _buildCategoriesContent() {
-    if (_categories.isEmpty) {
+    if (_storefrontCategories.isEmpty) {
       return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(Icons.category_outlined, size: 48, color: Colors.grey[300]),
         const SizedBox(height: 12),
@@ -224,14 +225,14 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
     }
     return ListView.builder(
       padding: const EdgeInsets.all(12),
-      itemCount: _categories.length,
+      itemCount: _storefrontCategories.length,
       itemBuilder: (_, i) {
-        final cat = _categories[i];
+        final cat = _storefrontCategories[i];
         final catName = cat['cat_name'] as String? ?? '—';
         final catPath = cat['path_string'] as String?;
         final catUuid = cat['uuid'] as String?;
         return GestureDetector(
-          onTap: () => _goToShop(categoryId: catUuid, categoryName: catName),
+          onTap: () => _goToShop(categoryId: catUuid, categoryName: catName, categoryPath: catPath),
           child: Container(
             margin: const EdgeInsets.only(bottom: 8),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -533,7 +534,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
   }
 
   Widget _categoryChips() {
-    if (_categories.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    if (_storefrontCategories.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
     return SliverToBoxAdapter(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -544,9 +545,9 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: _categories.length,
+              itemCount: _storefrontCategories.length,
               itemBuilder: (_, i) {
-                final cat = _categories[i];
+                final cat = _storefrontCategories[i];
                 final catName = cat['cat_name'] as String? ?? '—';
                 return Container(
                   margin: const EdgeInsets.symmetric(horizontal: 4),
@@ -578,14 +579,14 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
   // ── Helpers for splash category grid ─────────────────────────────────────
 
   String _catNameForPath(String path) {
-    print('$_categories');
-    final match = _categories.where((c) => c['path_string'] == path).toList();
+    print('$_storefrontCategories');
+    final match = _storefrontCategories.where((c) => c['path_string'] == path).toList();
     if (match.isNotEmpty) return match.first['cat_name'] as String? ?? path.split('/').last;
     return path.isEmpty ? 'Бусад' : path.split('/').last;
   }
 
   String? _catUuidForPath(String path) {
-    final match = _categories.where((c) => c['path_string'] == path).toList();
+    final match = _storefrontCategories.where((c) => c['path_string'] == path).toList();
     return match.isNotEmpty ? match.first['uuid'] as String? : null;
   }
 
@@ -647,7 +648,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
                     const Spacer(),
                     if (products.length > 4)
                       GestureDetector(
-                        onTap: () => _goToShop(categoryId: catUuid, categoryName: catName),
+                        onTap: () => _goToShop(categoryId: catUuid, categoryName: catName, categoryPath: catPath),
                         child: Text('Бүгдийг үзэх >',
                           style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
                             color: Theme.of(context).colorScheme.primary)),

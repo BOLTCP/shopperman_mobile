@@ -247,7 +247,7 @@ class StorefrontService {
   ) async {
     try {
       final response = await _db
-          .from('categories')
+          .from('storefront_categories')
           .select('uuid, cat_name, path_string, level, icon_url, is_active, is_platform, spec_schema')
           .eq('created_by_storefront_uuid', storefrontUuid)
           .eq('is_active', true)
@@ -257,6 +257,81 @@ class StorefrontService {
       return List<Map<String, dynamic>>.from(response);
     } catch (e) {
       print('StorefrontService.getStorefrontCategories error: $e');
+      return [];
+    }
+  }
+
+  /// Fetch storefront_categories that inherit (via global_categories_uuid) from
+  /// the given platform category UUID, grouped by their owning storefront.
+  /// Only includes storefronts whose status is active.
+  ///
+  /// Result shape:
+  /// ```
+  /// [
+  ///   {
+  ///     'storefrontUuid': String,
+  ///     'storefrontName': String,
+  ///     'storefrontThumbnail': String?,
+  ///     'categories': [{'uuid', 'cat_name', 'path_string', 'slug', 'level'}, ...]
+  ///   },
+  ///   ...
+  /// ]
+  /// ```
+  static Future<List<Map<String, dynamic>>> getStorefrontsInheritingCategory(
+    String globalCategoryUuid,
+  ) async {
+    try {
+      final sfCatRes = await _db
+          .from('storefront_categories')
+          .select('uuid, cat_name, path_string, slug, level, created_by_storefront_uuid')
+          .eq('global_categories_uuid', globalCategoryUuid);
+
+      final rows = List<Map<String, dynamic>>.from(sfCatRes);
+      if (rows.isEmpty) return [];
+
+      final sfUuids = rows
+          .map((r) => r['created_by_storefront_uuid'] as String?)
+          .whereType<String>()
+          .toSet()
+          .toList();
+      if (sfUuids.isEmpty) return [];
+
+      final sfRes = await _db
+          .from('store_front')
+          .select('uuid, store_name, thumbnail_url')
+          .inFilter('uuid', sfUuids)
+          .eq('status', 'active');
+
+      final Map<String, Map<String, dynamic>> sfMap = {
+        for (final sf in List<Map<String, dynamic>>.from(sfRes))
+          sf['uuid'] as String: sf,
+      };
+
+      final Map<String, Map<String, dynamic>> grouped = {};
+      for (final cat in rows) {
+        final sfUuid = cat['created_by_storefront_uuid'] as String? ?? '';
+        if (sfUuid.isEmpty || !sfMap.containsKey(sfUuid)) continue;
+        if (!grouped.containsKey(sfUuid)) {
+          final sf = sfMap[sfUuid]!;
+          grouped[sfUuid] = {
+            'storefrontUuid': sfUuid,
+            'storefrontName': sf['store_name'] as String? ?? sfUuid,
+            'storefrontThumbnail': sf['thumbnail_url'],
+            'categories': <Map<String, dynamic>>[],
+          };
+        }
+        (grouped[sfUuid]!['categories'] as List<Map<String, dynamic>>).add({
+          'uuid': cat['uuid'],
+          'cat_name': cat['cat_name'],
+          'path_string': cat['path_string'],
+          'slug': cat['slug'],
+          'level': cat['level'],
+        });
+      }
+
+      return grouped.values.toList();
+    } catch (e) {
+      print('StorefrontService.getStorefrontsInheritingCategory error: $e');
       return [];
     }
   }
