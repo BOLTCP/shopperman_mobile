@@ -56,6 +56,8 @@ class OrderService {
         'snapshot_sku': item['sku'],
         'snapshot_thumbnail_url': item['thumbnail_url'],
         'snapshot_specs': <String, dynamic>{},
+        'seller_storefront_uuid': item['storefront_uuid'],
+        'seller_entity_type': item['storefront_uuid'] != null ? 'store_front' : 'platform',
       };
     }).toList();
 

@@ -72,7 +72,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   late final String? _sku;
   late final String? _categoryPath;
   late final Map<String, dynamic> _specs;
-  late final int stock;
+  int _stockQuantity = 0;
 
   @override
   void initState() {
@@ -90,6 +90,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     _sku = _p['sku'] as String?;
     _categoryPath = _p['category_path_string'] as String?;
     _specs = (_p['specs'] as Map<String, dynamic>?) ?? {};
+    _stockQuantity = (_p['stock_quantity'] as num?)?.toInt() ?? 0;
     productIsFavoutire = _itemsFav.contains(_p['uuid'] as String?);
 
     // Images
@@ -159,6 +160,15 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     if (sf != null && mounted) setState(() => _publisherStorefront = sf);
   }
 
+  Future<void> _refreshData() async {
+    final productUuid = _p['uuid'] as String?;
+    if (productUuid == null || productUuid.isEmpty) return;
+    try {
+      final stock = await ProductService.getProductStock(productUuid: productUuid);
+      if (mounted) setState(() => _stockQuantity = stock);
+    } catch (_) {}
+  }
+
   Future<void> _fetchStock() async {
     try {
 
@@ -166,7 +176,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         productUuid: _p['uuid'] as String,
       );
 
-      if (mounted) setState(() { this.stock = stock; });
+      if (mounted) setState(() => _stockQuantity = stock);
 
     } catch (e) {
       debugPrint(e.toString());
@@ -346,7 +356,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   // ── Quantity selector ────────────────────────────────────
   Widget _qtySelector({bool compact = false}) {
-    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 99;
     return Container(
       height: compact ? 44 : 48,
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -364,7 +373,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                 color: Color(0xFF64748B))),
         const SizedBox(width: 8),
         GestureDetector(
-          onTap: () => _showQtyPicker(stock),
+          onTap: () => _showQtyPicker(_stockQuantity),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
@@ -485,13 +494,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   Widget _cartBtn({required bool compact}) {
-    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 0;
     return Expanded(
       flex: 3,
       child: SizedBox(
         height: compact ? 44 : 50,
         child: OutlinedButton(
-          onPressed: stock > 0 ? _addToCart : null,
+          onPressed: _stockQuantity > 0 ? _addToCart : null,
           style: OutlinedButton.styleFrom(
             side: const BorderSide(color: Color(0xFFFF5A7D), width: 1.5),
             shape:
@@ -511,8 +519,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
   Future<void> _buyNow() async {
     if (!GuestService.requireAuth(context, message: 'Худалдан авахын тулд нэвтэрнэ үү.')) return;
-    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 0;
-    if (stock <= 0) return;
+    if (_stockQuantity <= 0) return;
     try {
       await CartService.addToCart(
         productUuid: _p['uuid'] as String,
@@ -524,7 +531,10 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
         sku: _sku,
         quantity: _qty,
       );
-      if (mounted) context.push('/cart');
+      if (mounted) {
+        await context.push('/cart');
+        if (mounted) _refreshData();
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -537,13 +547,12 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   Widget _buyBtn({required bool compact}) {
-    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 0;
     return Expanded(
       flex: 3,
       child: SizedBox(
         height: compact ? 44 : 50,
         child: ElevatedButton(
-          onPressed: stock > 0 ? _buyNow : null,
+          onPressed: _stockQuantity > 0 ? _buyNow : null,
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFFFF5A7D),
             foregroundColor: Colors.white,
@@ -652,12 +661,11 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
                     context.push('/notifications');
                   }),
                   const SizedBox(width: 6),
-                  _appBarIconBtn(Icons.shopping_cart_outlined, itemAdded, () {
+                  _appBarIconBtn(Icons.shopping_cart_outlined, itemAdded, () async {
                     if (!GuestService.requireAuth(context, message: 'Сагс ашиглахын тулд нэвтэрнэ үү.')) return;
-                    setState(() {
-                      itemAdded = false;
-                    });
-                    context.push('/cart');
+                    setState(() { itemAdded = false; });
+                    await context.push('/cart');
+                    if (mounted) _refreshData();
                   }),
                 ]),
               ),
@@ -1186,7 +1194,6 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   }
 
   Widget _buildPriceSection() {
-    final stock = (_p['stock_quantity'] as num?)?.toInt() ?? 0;
     return Container(
       margin: const EdgeInsets.only(top: 8),
       color: Theme.of(context).cardColor,
@@ -1253,21 +1260,21 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
             ]),
         ]),
         const SizedBox(height: 6),
-        if (stock > 0)
+        if (_stockQuantity > 0)
           Row(
             children: [
               Icon(
-                stock > 0 ? Icons.inventory_2_outlined : Icons.inventory,
+                Icons.inventory_2_outlined,
                 size: 12,
-                color: stock > 0 ? Colors.green : Colors.red,
+                color: Colors.green,
               ),
               const SizedBox(width: 3),
               Text(
-                stock > 0 ? 'Агуулахад ($stock)' : 'Дууссан',
-                style: TextStyle(
+                'Агуулахад ($_stockQuantity)',
+                style: const TextStyle(
                     overflow: TextOverflow.ellipsis,
                     fontSize: 12,
-                    color: stock > 0 ? Colors.green : Colors.red,
+                    color: Colors.green,
                     fontWeight: FontWeight.w500),
               ),
             ],

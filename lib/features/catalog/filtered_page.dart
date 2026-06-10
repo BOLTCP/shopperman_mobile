@@ -45,6 +45,9 @@ class _UserFilteredPageNavigationState
   bool _onlyDiscounted = false;
   Set<String> _selectedTags = {};
   final Set<String> _availableTags = {};
+  final ScrollController _scrollController = ScrollController();
+  bool _routeIsActive = false;
+  double _lastStockRefreshOffset = 0;
 
   List<Map<String, dynamic>> get _displayProducts {
     var filtered = filterProductsByBrandSlug(_allProducts, _activeBrandSlug);
@@ -96,6 +99,47 @@ class _UserFilteredPageNavigationState
     print(widget.storefrontName);
     super.initState();
     _loadProducts();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isActive = ModalRoute.of(context)?.isCurrent ?? false;
+    if (isActive && !_routeIsActive && _allProducts.isNotEmpty) {
+      _refreshStockForAll();
+    }
+    _routeIsActive = isActive;
+  }
+
+  void _onScroll() {
+    final offset = _scrollController.offset;
+    if (offset > _lastStockRefreshOffset + 600 && _allProducts.isNotEmpty) {
+      _lastStockRefreshOffset = offset;
+      _refreshStockForAll();
+    }
+  }
+
+  Future<void> _refreshStockForAll() async {
+    if (_allProducts.isEmpty) return;
+    final uuids = _allProducts.map((p) => p['uuid'] as String).toList();
+    final stocks = await ProductService.getBatchStock(uuids);
+    if (!mounted || stocks.isEmpty) return;
+    setState(() {
+      for (int i = 0; i < _allProducts.length; i++) {
+        final uuid = _allProducts[i]['uuid'] as String?;
+        if (uuid != null && stocks.containsKey(uuid)) {
+          _allProducts[i]['stock_quantity'] = stocks[uuid];
+        }
+      }
+    });
   }
 
   Future<void> _loadProducts() async {
@@ -295,6 +339,7 @@ class _UserFilteredPageNavigationState
                 : _displayProducts.isEmpty
                     ? _buildEmptyState()
                     : GridView.builder(
+                        controller: _scrollController,
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,

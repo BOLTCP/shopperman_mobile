@@ -476,6 +476,8 @@ class _DashboardPageState extends State<_DashboardPage> {
   bool _paymentLoading = false;
   List<Map<String, String>> _availableCategories = [];
   Map<String, String> _categoryNameCache = {};
+  bool _routeIsActive = false;
+  double _lastStockRefreshOffset = 0;
 
   @override
   void initState() {
@@ -485,6 +487,16 @@ class _DashboardPageState extends State<_DashboardPage> {
     _fetchFavourites();
     _scrollController.addListener(_onScroll);
     if (GuestService.isLoggedIn) _fetchPaymentMethod();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isActive = ModalRoute.of(context)?.isCurrent ?? false;
+    if (isActive && !_routeIsActive && _products.isNotEmpty) {
+      _refreshStockForAll();
+    }
+    _routeIsActive = isActive;
   }
 
   Future<void> _fetchCategories() async {
@@ -515,6 +527,10 @@ class _DashboardPageState extends State<_DashboardPage> {
       setState(() => _buttonsVisible = true);
     }
     _lastScrollOffset = offset;
+    if (offset > _lastStockRefreshOffset + 600 && _products.isNotEmpty) {
+      _lastStockRefreshOffset = offset;
+      _refreshStockForAll();
+    }
   }
 
   @override
@@ -522,6 +538,21 @@ class _DashboardPageState extends State<_DashboardPage> {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _refreshStockForAll() async {
+    if (_products.isEmpty) return;
+    final uuids = _products.map((p) => p['uuid'] as String).toList();
+    final stocks = await ProductService.getBatchStock(uuids);
+    if (!mounted || stocks.isEmpty) return;
+    setState(() {
+      for (final p in _products) {
+        final uuid = p['uuid'] as String?;
+        if (uuid != null && stocks.containsKey(uuid)) {
+          p['stock_quantity'] = stocks[uuid];
+        }
+      }
+    });
   }
 
   Future<void> _fetchProducts() async {

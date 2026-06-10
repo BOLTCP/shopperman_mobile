@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
 import 'package:shopperman_mobile/services/storefront_service.dart';
 
@@ -39,6 +40,11 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
   bool _productsLoading = false;
   bool _productsLoaded = false;
   final TextEditingController _searchCtrl = TextEditingController();
+
+  // ── Info tab (3) ─────────────────────────────────────────────────────────
+  List<Map<String, dynamic>> _members = [];
+  bool _membersLoading = false;
+  bool _membersLoaded = false;
 
   @override
   void initState() {
@@ -85,9 +91,24 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
     }
   }
 
+  Future<void> _loadMembers() async {
+    if (_membersLoaded) return;
+    setState(() => _membersLoading = true);
+    final members = await StorefrontService.getStorefrontMembers(_uuid);
+    print("sfdsafdasfasf ${members}");
+    if (mounted) {
+      setState(() {
+        _members = members;
+        _membersLoading = false;
+        _membersLoaded = true;
+      });
+    }
+  }
+
   void _onTabTapped(int index) {
     setState(() => _selectedIndex = index);
     if (index == 1 && !_productsLoaded) _loadAllProducts();
+    if (index == 3 && !_membersLoaded) _loadMembers();
   }
 
   void _filterProducts(String q) {
@@ -97,16 +118,6 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
           ? _allProducts
           : _allProducts.where((p) =>
               (p['name'] as String? ?? '').toLowerCase().contains(query)).toList();
-    });
-  }
-
-  void _goToProduct(Map<String, dynamic> product) {
-    final catName = product['category_path_string'] as String? ?? _name;
-    context.push('/product_detail', extra: {
-      'productData': product,
-      'categoryName': catName,
-      'originStorefrontUuid': _uuid,
-      'originStorefrontName': _name,
     });
   }
 
@@ -121,6 +132,13 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
         if (categoryPath != null) 'categoryPath': categoryPath,
       },
     );
+  }
+
+  void _openFullImage(String url, String title, {String? tagline}) {
+    Navigator.of(context).push(MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (_) => _FullImageViewer(url: url, title: title, tagline: tagline),
+    ));
   }
 
   // ── Shared AppBar (tabs 1-3) ───────────────────────────────────────────────
@@ -194,22 +212,72 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
                         style: TextStyle(fontSize: 14, color: Colors.grey[400], fontWeight: FontWeight.w600),
                       ),
                     ]))
-                  : GridView.builder(
-                      padding: const EdgeInsets.all(12),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 0.72,
-                      ),
-                      itemCount: _filteredProducts.length,
-                      itemBuilder: (_, i) => _ProductCard(
-                        product: _filteredProducts[i],
-                        onTap: () => _goToProduct(_filteredProducts[i]),
-                      ),
-                    ),
+                  : _buildGroupedProductsList(),
         ),
       ],
+    );
+  }
+
+  Widget _buildGroupedProductsList() {
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final p in _filteredProducts) {
+      final key = p['category_path_string'] as String? ?? '';
+      grouped.putIfAbsent(key, () => []).add(p);
+    }
+    final keys = grouped.keys.toList();
+
+    return ListView.builder(
+      padding: const EdgeInsets.only(bottom: 32),
+      itemCount: keys.length,
+      itemBuilder: (_, i) {
+        final catPath  = keys[i];
+        final products = grouped[catPath]!;
+        final catName  = _catNameForPath(catPath);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(children: [
+                Container(
+                  width: 4, height: 16,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4F46E5),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(catName,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700,
+                    color: Theme.of(context).textTheme.titleMedium?.color)),
+                const SizedBox(width: 6),
+                Text('(${products.length})',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500,
+                    color: Color(0xFF94A3B8))),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: GridView.count(
+                physics: const NeverScrollableScrollPhysics(),
+                shrinkWrap: true,
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.85,
+                children: products.map((p) => UserProductBriefDescriptionTile(
+                  productData: p,
+                  categoryName: catName,
+                  onSaleOnly: false,
+                  originStorefrontUuid: _uuid,
+                  originStorefrontName: _name,
+                )).toList(),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -274,20 +342,26 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
   // ── Tab 3: Info ───────────────────────────────────────────────────────────
 
   Widget _buildInfoContent() {
-    final sf           = widget.storefrontData;
-    final thumbUrl     = sf['thumbnail_url'] as String?;
-    final contact      = sf['contact'] as String?;
-    final description  = sf['description'] as String?;
-    final slug         = sf['slug'] as String?;
-    final plan         = (sf['membership_type'] as String? ?? 'starter').toUpperCase();
-    final status       = sf['status'] as String? ?? 'active';
+    final sf          = widget.storefrontData;
+    final thumbUrl    = sf['thumbnail_url'] as String?;
+    final bannerUrl   = sf['banner_url'] as String?;
+    final contact     = sf['contact'] as String?;
+    final email       = sf['email'] as String?;
+    final websiteUrl  = sf['website_url'] as String?;
+    final description = sf['description'] as String?;
+    final tagline     = sf['tagline'] as String?;
+    final introVideo  = sf['intro_video_url'] as String?;
+    final slug        = sf['slug'] as String?;
+    final plan        = (sf['membership_type'] as String? ?? 'starter').toUpperCase();
+    final status      = sf['status'] as String? ?? 'active';
     final businessName = sf['business_name'] as String?;
-    final createdAt    = (sf['created_at'] as String? ?? '').split('T').first;
+    final createdAt   = (sf['created_at'] as String? ?? '').split('T').first;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // Store header
+
+        // ── Store header card ──────────────────────────────────────────────
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -295,48 +369,121 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.6)),
           ),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(
-              width: 60, height: 60,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
-                  begin: Alignment.topLeft, end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: thumbUrl != null
-                    ? Image.network(thumbUrl, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.storefront_rounded, size: 28, color: Colors.white))
-                    : const Icon(Icons.storefront_rounded, size: 28, color: Colors.white),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(_name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800,
-                  color: Theme.of(context).textTheme.titleLarge?.color)),
-                if (businessName != null && businessName != _name)
-                  Text(businessName, style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 6, children: [
-                  _infoBadge(plan, const Color(0xFF7C3AED)),
-                  _infoBadge(
-                    status.toUpperCase(),
-                    status == 'active' ? Colors.green : Colors.orange,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (bannerUrl != null) ...[              GestureDetector(
+                onTap: () => _openFullImage(bannerUrl, _name, tagline: tagline),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    height: 100, width: double.infinity,
+                    child: Image.network(bannerUrl, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF312E81), Color(0xFF4F46E5)],
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        )),
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              GestureDetector(
+                onTap: thumbUrl != null
+                    ? () => _openFullImage(thumbUrl, _name, tagline: tagline)
+                    : null,
+                child: Container(
+                  width: 60, height: 60,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: thumbUrl != null
+                        ? Image.network(thumbUrl, fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.storefront_rounded, size: 28, color: Colors.white))
+                        : const Icon(Icons.storefront_rounded, size: 28, color: Colors.white),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800,
+                    color: Theme.of(context).textTheme.titleLarge?.color)),
+                  if (businessName != null && businessName != _name)
+                    Text(businessName, style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, children: [
+                    _infoBadge(plan, const Color(0xFF7C3AED)),
+                    _infoBadge(status.toUpperCase(),
+                        status == 'active' ? Colors.green : Colors.orange),
+                  ]),
                 ]),
-              ]),
-            ),
+              ),
+            ]),
           ]),
         ),
-        if (description != null) ...[const SizedBox(height: 16), _infoSection('Тайлбар', description)],
-        const SizedBox(height: 16),
-        if (slug != null) _infoRow(Icons.link_rounded, 'Slug', '/$slug'),
-        if (contact != null) _infoRow(Icons.phone_rounded, 'Холбоо барих', contact),
-        if (createdAt.isNotEmpty) _infoRow(Icons.calendar_today_rounded, 'Нэгдсэн огноо', createdAt),
+
+        // ── Details card ──────────────────────────────────────────────────
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.6)),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Дэлгүүрийн мэдээлэл',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700,
+                color: Theme.of(context).textTheme.titleMedium?.color)),
+            const SizedBox(height: 12),
+            if (tagline != null && tagline.isNotEmpty)
+              _infoRow(Icons.format_quote_rounded, 'Уриа', tagline),
+            if (description != null && description.isNotEmpty) ...[              const SizedBox(height: 8),
+              _infoSection('Тайлбар', description),
+              const SizedBox(height: 4),
+            ],
+            if (contact != null) _infoRow(Icons.phone_rounded, 'Утас', contact),
+            if (email != null) _infoRow(Icons.email_rounded, 'Имэйл', email),
+            if (websiteUrl != null) _infoRow(Icons.language_rounded, 'Вэбсайт', websiteUrl),
+            if (introVideo != null) ...[              const SizedBox(height: 8),
+              _videoPreview(introVideo),
+              const SizedBox(height: 4),
+            ],
+            if (slug != null) _infoRow(Icons.link_rounded, 'Slug', '/$slug'),
+            if (createdAt.isNotEmpty) _infoRow(Icons.calendar_today_rounded, 'Нэгдсэн', createdAt),
+          ]),
+        ),
+
+        // ── Members ───────────────────────────────────────────────────────
+        const SizedBox(height: 20),
+        Text('Гишүүд', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800,
+          color: Theme.of(context).textTheme.titleLarge?.color)),
+        const SizedBox(height: 10),
+        if (_membersLoading)
+          const Center(child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: CircularProgressIndicator(color: Color(0xFF4F46E5), strokeWidth: 2),
+          ))
+        else if (_members.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text('Гишүүн байхгүй',
+              style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
+          )
+        else
+          ..._members.map((m) => _memberCard(m)),
+
+        const SizedBox(height: 28),
       ]),
     );
   }
@@ -362,6 +509,98 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
     ]),
   );
 
+  String? _extractYouTubeId(String url) {
+    final watchMatch = RegExp(r'[?&]v=([^&#/]+)').firstMatch(url);
+    if (watchMatch != null) return watchMatch.group(1);
+    final shortMatch = RegExp(r'youtu\.be/([^?&#/]+)').firstMatch(url);
+    if (shortMatch != null) return shortMatch.group(1);
+    final embedMatch = RegExp(r'youtube\.com/embed/([^?&#/]+)').firstMatch(url);
+    if (embedMatch != null) return embedMatch.group(1);
+    return null;
+  }
+
+  Widget _videoPreview(String url) {
+    final ytId    = _extractYouTubeId(url);
+    final thumbUrl = ytId != null
+        ? 'https://img.youtube.com/vi/$ytId/hqdefault.jpg'
+        : null;
+
+    return GestureDetector(
+      onTap: () async {
+        final uri = Uri.tryParse(url);
+        if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+      },
+      child: Container(
+        height: 210,
+        width: double.infinity,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Stack(fit: StackFit.expand, children: [
+          if (thumbUrl != null)
+            Image.network(thumbUrl, fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _videoFallbackBg())
+          else
+            _videoFallbackBg(),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.32),
+            ),
+          ),
+          Center(
+            child: Container(
+              width: 64, height: 64,
+              decoration: const BoxDecoration(
+                color: Color(0xFFFF0000),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 38),
+            ),
+          ),
+          Positioned(
+            bottom: 10, right: 10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                ytId != null ? 'YouTube' : 'Видео нээх',
+                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 10, left: 10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: const Text('Тохлоо үзэх',
+                style: TextStyle(color: Colors.white, fontSize: 11)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _videoFallbackBg() => Container(
+    color: const Color(0xFF1E293B),
+    child: Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: const [
+        Icon(Icons.play_circle_outline_rounded, size: 52, color: Colors.white38),
+        SizedBox(height: 8),
+        Text('Тохлоо үзэх', style: TextStyle(color: Colors.white38, fontSize: 13)),
+      ]),
+    ),
+  );
+
   Widget _infoSection(String title, String body) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -371,6 +610,78 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
       Text(body, style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor, height: 1.5)),
     ],
   );
+
+  Widget _memberCard(Map<String, dynamic> m) {
+    final profile     = m['profile'] as Map<String, dynamic>?;
+    final pfpUrl      = profile?['pfp_url'] as String?;
+    final nameParts   = [profile?['name'], profile?['surname']]
+        .whereType<String>().join(' ').trim();
+    final loginName   = profile?['login_name'] as String? ?? '—';
+    final displayName = nameParts.isNotEmpty ? nameParts : loginName;
+    final role        = (m['role_key'] as String? ?? '—')
+        .replaceAll('_', ' ').toUpperCase();
+    final isActive    = m['is_active'] as bool? ?? false;
+    final joinedAt    = (m['created_at'] as String? ?? '').split('T').first;
+    final initial     = displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.6)),
+      ),
+      child: Row(children: [
+        Container(
+          width: 44, height: 44,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: pfpUrl != null
+                ? Image.network(pfpUrl, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Center(
+                      child: Text(initial,
+                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800))))
+                : Center(
+                    child: Text(initial,
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800))),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(displayName, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
+              color: Theme.of(context).textTheme.titleMedium?.color)),
+            Text('@$loginName',
+              style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 6, children: [
+              _infoBadge(role, const Color(0xFF4F46E5)),
+              _infoBadge(isActive ? 'ИДЭВХТЭЙ' : 'ИДЭВХГҮЙ',
+                  isActive ? Colors.green : Colors.orange),
+            ]),
+          ]),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.person_rounded, size: 14, color: Color(0xFF94A3B8)),
+            const SizedBox(height: 4),
+            Text(joinedAt,
+              style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8))),
+          ],
+        ),
+      ]),
+    );
+  }
 
   // ── Build helpers ─────────────────────────────────────────────────────────
 
@@ -397,10 +708,15 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
           fit: StackFit.expand,
           children: [
             // Banner / gradient background
-            bannerUrl != null
-                ? Image.network(bannerUrl, fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _gradientBg())
-                : _gradientBg(),
+            GestureDetector(
+              onTap: bannerUrl != null
+                  ? () => _openFullImage(bannerUrl, _name, tagline: tagline)
+                  : null,
+              child: bannerUrl != null
+                  ? Image.network(bannerUrl, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _gradientBg())
+                  : _gradientBg(),
+            ),
             // Dark gradient overlay
             Container(
               decoration: BoxDecoration(
@@ -437,20 +753,25 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Container(
-                    width: 56, height: 56,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white, width: 2),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 8)],
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: thumbUrl != null
-                          ? Image.network(thumbUrl, fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const Icon(Icons.storefront_rounded, size: 28, color: Color(0xFF4F46E5)))
-                          : const Icon(Icons.storefront_rounded, size: 28, color: Color(0xFF4F46E5)),
+                  GestureDetector(
+                    onTap: thumbUrl != null
+                        ? () => _openFullImage(thumbUrl, _name, tagline: tagline)
+                        : null,
+                    child: Container(
+                      width: 56, height: 56,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.white, width: 2),
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 8)],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: thumbUrl != null
+                            ? Image.network(thumbUrl, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.storefront_rounded, size: 28, color: Color(0xFF4F46E5)))
+                            : const Icon(Icons.storefront_rounded, size: 28, color: Color(0xFF4F46E5)),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -753,93 +1074,61 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
   }
 }
 
-// ── Product card ──────────────────────────────────────────────────────────────
+// ── Full-image viewer ───────────────────────────────────────────────────────────
 
-class _ProductCard extends StatelessWidget {
-  final Map<String, dynamic> product;
-  final VoidCallback onTap;
-  const _ProductCard({required this.product, required this.onTap});
+class _FullImageViewer extends StatelessWidget {
+  final String url;
+  final String title;
+  final String? tagline;
+  const _FullImageViewer({required this.url, required this.title, this.tagline});
 
   @override
   Widget build(BuildContext context) {
-    final name = product['name'] as String? ?? '—';
-    final thumbUrl = product['thumbnail_url'] as String?;
-    final basePrice = (product['base_price'] as num?)?.toDouble();
-    final discPrice = (product['discount_price'] as num?)?.toDouble();
-    final currency = product['currency_text'] as String? ?? '₮';
-
-    final displayPrice = discPrice ?? basePrice;
-    final hasDiscount = discPrice != null && basePrice != null && discPrice < basePrice;
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 136,
-        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.6)),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Thumbnail
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-              child: SizedBox(
-                height: 110,
-                width: double.infinity,
-                child: thumbUrl != null
-                    ? Image.network(thumbUrl, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: const Color(0xFFF1F5F9),
-                          child: const Icon(Icons.image_not_supported_outlined, size: 28, color: Color(0xFFCBD5E1)),
-                        ))
-                    : Container(
-                        color: const Color(0xFFF1F5F9),
-                        child: const Icon(Icons.image_outlined, size: 28, color: Color(0xFFCBD5E1)),
-                      ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name,
-                    maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600,
-                      color: Theme.of(context).textTheme.bodyMedium?.color)),
-                  const SizedBox(height: 6),
-                  if (displayPrice != null)
-                    Row(children: [
-                      Text(
-                        '${displayPrice.toStringAsFixed(0)} $currency',
-                        style: TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w800,
-                          color: hasDiscount ? const Color(0xFFDC2626) : const Color(0xFF4F46E5),
-                        ),
-                      ),
-                    ])
-                  else
-                    Text('Үнэ байхгүй',
-                      style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
-                  if (hasDiscount)
-                    Text(
-                      '${basePrice.toStringAsFixed(0)} $currency',
-                      style: const TextStyle(
-                        fontSize: 10, color: Color(0xFF94A3B8),
-                        decoration: TextDecoration.lineThrough,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(title,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
       ),
+      body: Column(children: [
+        Expanded(
+          child: InteractiveViewer(
+            minScale: 0.5,
+            maxScale: 4.0,
+            child: Center(
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.broken_image_outlined, size: 64, color: Colors.white38),
+              ),
+            ),
+          ),
+        ),
+        if (tagline case final t? when t.isNotEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(24, 16, 24, 40),
+            color: const Color(0xFF0F0F1A),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.format_quote_rounded, color: Color(0xFF7C3AED), size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  t,
+                  style: const TextStyle(
+                    color: Colors.white70, fontSize: 14,
+                    fontStyle: FontStyle.italic, height: 1.5,
+                  ),
+                ),
+              ),
+            ]),
+          ),
+      ]),
     );
   }
 }
+

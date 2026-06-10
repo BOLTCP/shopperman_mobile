@@ -48,6 +48,26 @@ class _UserProductBriefDescriptionTileState
     _loadProductData();
   }
 
+  @override
+  void didUpdateWidget(UserProductBriefDescriptionTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.productData?['uuid'] == widget.productData?['uuid']) {
+      final newStock = (widget.productData?['stock_quantity'] as num?)?.toInt();
+      if (newStock != stockQuantity) setState(() => stockQuantity = newStock);
+    } else {
+      _loadProductData();
+    }
+  }
+
+  Future<void> _refreshTileStock() async {
+    final uuid = widget.productData?['uuid'] as String?;
+    if (uuid == null || uuid.isEmpty) return;
+    try {
+      final stock = await ProductService.getProductStock(productUuid: uuid);
+      if (mounted) setState(() => stockQuantity = stock);
+    } catch (_) {}
+  }
+
   Future<void> _loadProductData() async {
     final product = widget.productData;
     if (product == null) return;
@@ -155,8 +175,8 @@ class _UserProductBriefDescriptionTileState
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () {
-          context.pushNamed(
+        onTap: () async {
+          await context.pushNamed(
             'product_detail',
             extra: {
               'productData': widget.productData,
@@ -167,6 +187,7 @@ class _UserProductBriefDescriptionTileState
                 'originStorefrontName': widget.originStorefrontName,
             },
           );
+          if (mounted) _refreshTileStock();
         },
         borderRadius: BorderRadius.circular(14),
         child: Container(

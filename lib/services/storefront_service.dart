@@ -26,7 +26,13 @@ class StorefrontService {
     business_name,
     slug,
     contact,
+    email,
+    website_url,
     thumbnail_url,
+    banner_url,
+    tagline,
+    description,
+    intro_video_url,
     membership_type,
     status,
     created_at,
@@ -332,6 +338,43 @@ class StorefrontService {
       return grouped.values.toList();
     } catch (e) {
       print('StorefrontService.getStorefrontsInheritingCategory error: $e');
+      return [];
+    }
+  }
+
+  /// Fetch all active members of a storefront with their profile data.
+  static Future<List<Map<String, dynamic>>> getStorefrontMembers(
+    String storefrontUuid,
+  ) async {
+    try {
+      final membersRes = await _db
+          .from('storefront_members')
+          .select('uuid, user_uuid, role_key, is_active, created_at, invited_by')
+          .eq('storefront_uuid', storefrontUuid);
+      final members = List<Map<String, dynamic>>.from(membersRes);
+      if (members.isEmpty) return [];
+
+      final userUuids = members
+          .map((m) => m['user_uuid'] as String?)
+          .whereType<String>()
+          .toList();
+
+      final profilesRes = await _db
+          .from('profiles')
+          .select('uuid, name, surname, login_name, pfp_url')
+          .inFilter('uuid', userUuids);
+
+      final profileMap = <String, Map<String, dynamic>>{
+        for (final p in List<Map<String, dynamic>>.from(profilesRes))
+          p['uuid'] as String: p,
+      };
+
+      return members.map((m) {
+        final profile = profileMap[m['user_uuid'] as String?];
+        return {...m, 'profile': profile};
+      }).toList();
+    } catch (e) {
+      print('StorefrontService.getStorefrontMembers error: $e');
       return [];
     }
   }

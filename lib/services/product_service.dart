@@ -391,6 +391,23 @@ class ProductService {
     }
   }
 
+  static Future<Map<String, int>> getBatchStock(List<String> uuids) async {
+    if (uuids.isEmpty) return {};
+    try {
+      final response = await Supabase.instance.client
+          .from('products')
+          .select('uuid, stock_quantity')
+          .inFilter('uuid', uuids);
+      final result = <String, int>{};
+      for (final row in response) {
+        result[row['uuid'] as String] = (row['stock_quantity'] as num?)?.toInt() ?? 0;
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
   static Future<int> getProductStock({
     required String productUuid,
   }) async {

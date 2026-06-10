@@ -280,6 +280,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
     setState(() => _placing = true);
     try {
+      print(_items);
       final addr = _buildShippingAddress();
       await OrderService.createOrder(
         items: _items,
