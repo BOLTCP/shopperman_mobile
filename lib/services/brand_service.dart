@@ -57,7 +57,7 @@ class BrandService {
       
       final response = await queryBuilder
           .order('created_at', ascending: false);
-      print(response);
+          
       return response;
     } catch (e) {
       print('Error fetching brands: $e');

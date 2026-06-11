@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shopperman_mobile/services/guest_service.dart';
+import 'package:shopperman_mobile/services/wishlist_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shopperman_mobile/features/catalog/widgets/product_tile.dart';
 import 'package:shopperman_mobile/services/storefront_service.dart';
@@ -31,6 +34,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
   List<Map<String, dynamic>> _splashProducts = [];
   bool _splashLoading = true;
   Map<String, dynamic>? _selectedCategoryChip;
+  List<String> _favouriteProductUuids = [];
 
   // ── Categories tab (2) ────────────────────────────────────────────────────
   List<Map<String, dynamic>> _storefrontCategories = [];
@@ -54,6 +58,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
     _name = widget.storefrontData['store_name'] as String? ??
         widget.storefrontData['business_name'] as String? ?? 'Дэлгүүр';
     _loadSplash();
+    _fetchFavourites();
   }
 
   @override
@@ -76,6 +81,34 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
         _selectedCategoryChip = results[1][0];
         _splashLoading = false;
       });
+    }
+  }
+
+  Future<void> _fetchFavourites() async {
+    if (!GuestService.isLoggedIn) return;
+    
+    // Load from SharedPreferences first (synchronous-ish)
+    final prefs = await SharedPreferences.getInstance();
+    final cachedFavs = prefs.getStringList('productUuid');
+    if (cachedFavs != null) {
+      setState(() => _favouriteProductUuids = cachedFavs);
+    }
+    
+    // Then refresh from API
+    try {
+      final data = await WishlistService.getWishlist();
+      
+      final favUuids = data.map((item) => item['product_uuid'] as String).toList();
+      setState(() => _favouriteProductUuids = favUuids);
+      
+      if (_favouriteProductUuids.isNotEmpty) {
+        await prefs.setStringList('productUuid', _favouriteProductUuids);
+      } else {
+        await prefs.remove('productUuid');
+      }
+
+    } catch (_) {
+      // favourites fetch failed silently
     }
   }
 
@@ -1041,6 +1074,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
                       onSaleOnly: false,
                       originStorefrontUuid: _uuid,
                       originStorefrontName: _name,
+                      isInitiallyFavourited: _favouriteProductUuids.contains(p['uuid']),
                     )).toList(),
                   ),
                 ),

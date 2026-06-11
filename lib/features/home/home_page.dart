@@ -470,6 +470,7 @@ class _CategoryGridWidget extends StatefulWidget {
   final Function(String, String?, String) onNavigateToCategory;
   final bool onSaleOnly;
   final ScrollController scrollController;
+  final List<String> favouritedProductUuids;
 
   const _CategoryGridWidget({
     required this.groupedProducts,
@@ -480,6 +481,7 @@ class _CategoryGridWidget extends StatefulWidget {
     required this.onNavigateToCategory,
     required this.onSaleOnly,
     required this.scrollController,
+    required this.favouritedProductUuids,
   });
 
   @override
@@ -630,6 +632,7 @@ class _CategoryGridWidgetState extends State<_CategoryGridWidget> {
                                       productData: p,
                                       categoryName: catName,
                                       onSaleOnly: widget.onSaleOnly,
+                                      isInitiallyFavourited: widget.favouritedProductUuids.contains(p['uuid']),
                                     )).toList(),
                                   ),
                                 );
@@ -660,7 +663,6 @@ class _DashboardPageState extends State<_DashboardPage> {
   bool _isLoading = true;
   bool _onSaleOnly = false;
   Set<String> _selectedCategories = {};
-  List<String> _items = [];
   final ScrollController _scrollController = ScrollController();
   double _lastScrollOffset = 0.0;
   Map<String, String?> _selectedBrandByCategory = {};
@@ -675,18 +677,20 @@ class _DashboardPageState extends State<_DashboardPage> {
   bool _routeIsActive = false;
   double _lastStockRefreshOffset = 0;
   final ValueNotifier<bool> _buttonsVisibleNotifier = ValueNotifier<bool>(true);
+  List<String> _favouriteProductUuids = [];
 
   @override
   void initState() {
     super.initState();
-   WidgetsBinding.instance.addPostFrameCallback((_) async {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    await _fetchFavourites();
+    
+    await Future.delayed(const Duration(milliseconds: 100));
     await _fetchCategories(); 
     
     await Future.delayed(const Duration(milliseconds: 100));
     await _fetchProducts();
     
-    await Future.delayed(const Duration(milliseconds: 100));
-    await _fetchFavourites();
   });
   
   _scrollController.addListener(_onScroll);
@@ -825,11 +829,12 @@ class _DashboardPageState extends State<_DashboardPage> {
     try {
       final data = await WishlistService.getWishlist();
       
-      _items = data.map((item) => item['product_uuid'] as String).toList();
-   
+      _favouriteProductUuids = data.map((item) => item['product_uuid'] as String).toList();
+      setState(() => _favouriteProductUuids = _favouriteProductUuids);
+      
       final prefs = await SharedPreferences.getInstance();
-      if (_items.isNotEmpty) {
-        await prefs.setStringList('productUuid', _items);
+      if (_favouriteProductUuids.isNotEmpty) {
+        await prefs.setStringList('productUuid', _favouriteProductUuids);
       } else {
         await prefs.remove('productUuid');
       }
@@ -1361,6 +1366,7 @@ class _DashboardPageState extends State<_DashboardPage> {
       },
       onSaleOnly: _onSaleOnly,
       scrollController: _scrollController,
+      favouritedProductUuids: _favouriteProductUuids,
     );
   }
 

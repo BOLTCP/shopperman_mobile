@@ -51,6 +51,7 @@ class _UserProductBriefDescriptionTileState
   void initState() {
     super.initState();
     _isFavourited = widget.isInitiallyFavourited;
+    print(widget.isInitiallyFavourited);
     _processStaticData();
   }
 
