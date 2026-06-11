@@ -37,7 +37,6 @@ class BrandService {
           .select()
           .ilike('brand_name', '$query%')
           .order('brand_name', ascending: true);
-
       return response;
     } catch (e) {
       print('Error searching brands: $e');
@@ -45,13 +44,20 @@ class BrandService {
     }
   }
 
-  static Future<List<Map<String, dynamic>>> getBrands() async {
+  static Future<List<Map<String, dynamic>>> getBrands([String? query]) async {
     try {
-      final response = await Supabase.instance.client
-          .from('brands')
-          .select()
-          .order('created_at', ascending: false);
 
+      var queryBuilder = Supabase.instance.client
+          .from('brands')
+          .select();
+      
+      if (query != null && query.isNotEmpty) {
+        queryBuilder = queryBuilder.ilike('brand_name', '%$query%');
+      }
+      
+      final response = await queryBuilder
+          .order('created_at', ascending: false);
+      print(response);
       return response;
     } catch (e) {
       print('Error fetching brands: $e');

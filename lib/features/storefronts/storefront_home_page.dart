@@ -30,6 +30,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
   // ── Splash tab (0) ────────────────────────────────────────────────────────
   List<Map<String, dynamic>> _splashProducts = [];
   bool _splashLoading = true;
+  Map<String, dynamic>? _selectedCategoryChip;
 
   // ── Categories tab (2) ────────────────────────────────────────────────────
   List<Map<String, dynamic>> _storefrontCategories = [];
@@ -72,6 +73,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
       setState(() {
         _splashProducts = results[0];
         _storefrontCategories = results[1];
+        _selectedCategoryChip = results[1][0];
         _splashLoading = false;
       });
     }
@@ -95,7 +97,6 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
     if (_membersLoaded) return;
     setState(() => _membersLoading = true);
     final members = await StorefrontService.getStorefrontMembers(_uuid);
-    print("sfdsafdasfasf ${members}");
     if (mounted) {
       setState(() {
         _members = members;
@@ -623,6 +624,8 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
     final isActive    = m['is_active'] as bool? ?? false;
     final joinedAt    = (m['created_at'] as String? ?? '').split('T').first;
     final initial     = displayName.isNotEmpty ? displayName[0].toUpperCase() : '?';
+    final phoneNumber = profile?['phone_number'] as String? ?? '—';
+    final email       = profile?['email'] as String? ?? '—';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -659,7 +662,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(displayName, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700,
               color: Theme.of(context).textTheme.titleMedium?.color)),
-            Text('@$loginName',
+            Text('$email / $phoneNumber',
               style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
             const SizedBox(height: 6),
             Wrap(spacing: 6, children: [
@@ -741,7 +744,7 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
                         color: Colors.black.withValues(alpha: 0.35),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
+                      child: Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
                     ),
                   ),
                 ),
@@ -870,16 +873,60 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
               itemBuilder: (_, i) {
                 final cat = _storefrontCategories[i];
                 final catName = cat['cat_name'] as String? ?? '—';
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF4F46E5).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.2)),
-                  ),
-                  child: Text(catName,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF4F46E5))),
+                return GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      _selectedCategoryChip = cat;
+                    });
+                  },
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: _selectedCategoryChip?['uuid'] == cat['uuid'] 
+                              ? const Color(0xFF4F46E5).withValues(alpha: 0.25)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: _selectedCategoryChip?['uuid'] == cat['uuid'] 
+                              ? const Color(0xFF4F46E5).withValues(alpha: 0.25)
+                              : Colors.black.withValues(alpha: 0.25)),
+                        ),
+                        child: Text(catName,
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _selectedCategoryChip?['uuid'] == cat['uuid'] ? const Color(0xFF4F46E5) : Colors.black87)),
+                      ),
+                      Positioned(
+                        top: -8,   
+                        right: 0,  
+                        child: Container(
+                          padding: const EdgeInsets.all(4), 
+                          decoration: BoxDecoration(
+                            color: Colors.red, 
+                            shape: BoxShape.rectangle,
+                            borderRadius: BorderRadius.all(Radius.circular(12)),
+                          ),
+                          constraints: const BoxConstraints(
+                            minHeight: 12,
+                            minWidth: 24,
+                          ),
+                          child: Center(
+                            child: Text(
+                              _splashProducts.where((product) => product['category_path_string'] == cat['path_string']).length.toString(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 8,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
                 );
               },
             ),
@@ -929,8 +976,10 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
     // Group products by category path
     final grouped = <String, List<Map<String, dynamic>>>{};
     for (final p in _splashProducts) {
-      final key = p['category_path_string'] as String? ?? '';
-      grouped.putIfAbsent(key, () => []).add(p);
+      if (p['category_path_string'] == _selectedCategoryChip?['path_string']) {
+        final key = p['category_path_string'] as String? ?? '';
+        grouped.putIfAbsent(key, () => []).add(p);
+      }
     }
     final keys = grouped.keys.toList();
 
@@ -1015,7 +1064,6 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
       child: CustomScrollView(
         slivers: [
           _heroSection(),
-          _shopNowButton(),
           _categoryChips(),
           _buildCategoryGridSliver(),
           const SliverToBoxAdapter(child: SizedBox(height: 32)),
@@ -1037,8 +1085,6 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      // Tab 0 has its own in-scroll back button inside the hero;
-      // tabs 1-3 get a standard dark AppBar.
       appBar: _selectedIndex == 0
           ? null
           : _storeAppBar(_tabTitles[_selectedIndex]),
@@ -1062,8 +1108,8 @@ class _StorefrontHomePageState extends State<StorefrontHomePage> {
           currentIndex: _selectedIndex,
           onTap: _onTabTapped,
           type: BottomNavigationBarType.fixed,
-          items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.home_rounded),       label: 'Нүүр'),
+          items: [
+            BottomNavigationBarItem(icon: Icon(Icons.home_rounded),       label: widget.storefrontData['store_name']),
             BottomNavigationBarItem(icon: Icon(Icons.inventory_2_rounded), label: 'Бүтээгдэхүүн'),
             BottomNavigationBarItem(icon: Icon(Icons.category_rounded),    label: 'Ангилал'),
             BottomNavigationBarItem(icon: Icon(Icons.info_outline_rounded),label: 'Мэдээлэл'),

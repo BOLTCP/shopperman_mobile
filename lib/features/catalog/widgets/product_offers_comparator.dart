@@ -8,6 +8,7 @@ import '../../../services/storefront_service.dart';
 /// offering the same canonical product, cheapest first — so a shopper can see
 /// e.g. iPhone 14 Pro Max at ₮1,450,000 (Store B) vs ₮1,500,000 (Store A).
 class ProductOffersComparator extends StatefulWidget {
+  final String productPrice;
   final String productUuid;
 
   /// When arriving from a storefront homepage, pass its UUID here so that
@@ -16,6 +17,7 @@ class ProductOffersComparator extends StatefulWidget {
 
   const ProductOffersComparator({
     super.key,
+    required this.productPrice,
     required this.productUuid,
     this.highlightStorefrontUuid,
   });
@@ -28,7 +30,7 @@ class _ProductOffersComparatorState extends State<ProductOffersComparator> {
   bool _loading = true;
   List<Map<String, dynamic>> _offers = [];
 
-  final _money = NumberFormat.decimalPattern('en_US');
+  final _money = NumberFormat.decimalPattern('mn_MN');
 
   @override
   void initState() {
@@ -37,7 +39,8 @@ class _ProductOffersComparatorState extends State<ProductOffersComparator> {
   }
 
   Future<void> _load() async {
-    final offers = await ProductService.getProductOffers(widget.productUuid);
+
+    final offers = await ProductService.getProductOffers(widget.productUuid, widget.highlightStorefrontUuid);
     if (mounted) {
       setState(() {
         _offers = offers;
@@ -54,7 +57,7 @@ class _ProductOffersComparatorState extends State<ProductOffersComparator> {
       return const SizedBox.shrink();
     }
     // Need at least 2 offers to be a meaningful comparison.
-    if (_offers.length < 2) {
+    if (_offers.isEmpty) {
       return _singleSeller();
     }
 
@@ -114,10 +117,16 @@ class _ProductOffersComparatorState extends State<ProductOffersComparator> {
 
   Widget _offerRow(Map<String, dynamic> o, bool isCheapest, double cheapestPrice) {
     final isPlatform = o['entity_type'] == 'platform';
-    final price = (o['effective_price'] as num?)?.toDouble() ?? 0;
+    final price = (o['price'] as num?)?.toDouble() ?? 0;
     final hasDiscount = o['discount_price'] != null;
     final stock = (o['stock_quantity'] as num?)?.toInt() ?? 0;
     final diff = price - cheapestPrice;
+
+    // Calculate savings compared to widget.productPrice
+    final basePrice = double.tryParse(widget.productPrice) ?? 0;
+    final savingsAmount = basePrice - price;
+    final savingsPercent = basePrice > 0 ? ((savingsAmount / basePrice) * 100).round() : 0;
+    final hasSavings = savingsAmount > 0;
 
     final sellerStorefrontUuid = o['storefront_uuid'] as String?;
     final isHighlighted = !isPlatform &&
@@ -161,15 +170,17 @@ class _ProductOffersComparatorState extends State<ProductOffersComparator> {
             color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(isPlatform ? Icons.verified_rounded : Icons.storefront_rounded,
-              size: 18, color: Theme.of(context).colorScheme.primary),
+          child: o['store_front']['thumbnail_url'] != null
+                        ? Image.network(o['store_front']['thumbnail_url'], fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.storefront_rounded, size: 28, color: Colors.white))
+                        : const Icon(Icons.storefront_rounded, size: 28, color: Colors.white),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Flexible(
-                child: Text(o['seller_name']?.toString() ?? 'Дэлгүүр',
+                child: Text(o['store_front']['store_name'],
                     maxLines: 1, overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.titleMedium?.color)),
               ),
@@ -220,6 +231,17 @@ class _ProductOffersComparatorState extends State<ProductOffersComparator> {
                 style: TextStyle(fontSize: 10, decoration: TextDecoration.lineThrough, color: Theme.of(context).hintColor)),
           if (!isCheapest && diff > 0)
             Text('+${_fmt(diff)}', style: const TextStyle(fontSize: 10, color: Colors.redAccent)),
+          if (hasSavings)
+            Container(
+              margin: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.green.shade50,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: Colors.green.shade200, width: 0.5),
+              ),
+              child: Text('-$savingsPercent%', style: TextStyle(fontSize: 9, color: Colors.green.shade700, fontWeight: FontWeight.w600)),
+            ),
         ]),
       ]),
     ),

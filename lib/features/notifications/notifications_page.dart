@@ -16,14 +16,19 @@ class _NotificationsPageState extends State<NotificationsPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _loading = true;
+  
+  // Cache parsed buckets to keep build() lightweight
   List<Map<String, dynamic>> _all = [];
+  List<Map<String, dynamic>> _payments = [];
+  List<Map<String, dynamic>> _deliveries = [];
+  List<Map<String, dynamic>> _general = [];
+  
+  int _unreadPayments = 0;
+  int _unreadDeliveries = 0;
+  int _unreadGeneral = 0;
 
-  static const _paymentTypes = {
-    'order_confirmed', 'refund_requested', 'refund_approved'
-  };
-  static const _deliveryTypes = {
-    'order_shipped', 'order_delivered', 'order_cancelled'
-  };
+  static const _paymentTypes = {'order_confirmed', 'refund_requested', 'refund_approved'};
+  static const _deliveryTypes = {'order_shipped', 'order_delivered', 'order_cancelled'};
 
   @override
   void initState() {
@@ -38,11 +43,28 @@ class _NotificationsPageState extends State<NotificationsPage>
     super.dispose();
   }
 
+  // Perform filtering strictly on data intake
+  void _splitAndCacheNotifications(List<Map<String, dynamic>> data) {
+    _all = data;
+    _payments = data.where((n) => _paymentTypes.contains(n['type'])).toList();
+    _deliveries = data.where((n) => _deliveryTypes.contains(n['type'])).toList();
+    _general = data.where((n) => n['type'] == 'general').toList();
+
+    _unreadPayments = _payments.where((n) => n['is_read'] == false).length;
+    _unreadDeliveries = _deliveries.where((n) => n['is_read'] == false).length;
+    _unreadGeneral = _general.where((n) => n['is_read'] == false).length;
+  }
+
   Future<void> _fetch() async {
     setState(() => _loading = true);
     try {
       final data = await NotificationService.getNotifications();
-      if (mounted) setState(() { _all = data; _loading = false; });
+      if (mounted) {
+        setState(() {
+          _splitAndCacheNotifications(data);
+          _loading = false;
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     }
@@ -53,7 +75,11 @@ class _NotificationsPageState extends State<NotificationsPage>
     if (mounted) {
       setState(() {
         final idx = _all.indexWhere((n) => n['uuid'] == uuid);
-        if (idx != -1) _all[idx] = {..._all[idx], 'is_read': true};
+        if (idx != -1) {
+          final updated = List<Map<String, dynamic>>.from(_all);
+          updated[idx] = {...updated[idx], 'is_read': true};
+          _splitAndCacheNotifications(updated);
+        }
       });
     }
   }
@@ -62,18 +88,13 @@ class _NotificationsPageState extends State<NotificationsPage>
     await NotificationService.markAllAsRead();
     if (mounted) {
       setState(() {
-        _all = _all.map((n) => {...n, 'is_read': true}).toList();
+        final updated = _all.map((n) => {...n, 'is_read': true}).toList();
+        _splitAndCacheNotifications(updated);
       });
     }
   }
 
-  int get _unreadCount => _all.where((n) => n['is_read'] == false).length;
-
-  List<Map<String, dynamic>> _forTab(int tab) {
-    if (tab == 0) return _all.where((n) => _paymentTypes.contains(n['type'])).toList();
-    if (tab == 1) return _all.where((n) => _deliveryTypes.contains(n['type'])).toList();
-    return _all.where((n) => n['type'] == 'general').toList();
-  }
+  int get _unreadCount => _unreadPayments + _unreadDeliveries + _unreadGeneral;
 
   @override
   Widget build(BuildContext context) {
@@ -120,38 +141,37 @@ class _NotificationsPageState extends State<NotificationsPage>
           indicatorColor: const Color(0xFF2563EB),
           indicatorWeight: 3,
           tabs: [
-            _buildTab('Төлбөрийн', 0),
-            _buildTab('Хүргэлтийн', 1),
-            _buildTab('Ерөнхий', 2),
+            _buildTab('Төлбөрийн', _unreadPayments),
+            _buildTab('Хүргэлтийн', _unreadDeliveries),
+            _buildTab('Ерөнхий', _unreadGeneral),
           ],
         ),
       ),
       body: _loading
           ? const Center(
               child: CircularProgressIndicator(
-                  color: Color(0xFF2563EB), strokeWidth: 2.5))
+                  color: const Color(0xFF2563EB), strokeWidth: 2.5))
           : TabBarView(
               controller: _tabController,
               children: [
-                _PaymentTab(items: _forTab(0), onMarkRead: _markRead, onRefresh: _fetch),
-                _DeliveryTab(items: _forTab(1), onMarkRead: _markRead, onRefresh: _fetch),
-                _NotifTab(items: _forTab(2), onMarkRead: _markRead, onRefresh: _fetch),
+                _PaymentTab(items: _payments, onMarkRead: _markRead, onRefresh: _fetch),
+                _DeliveryTab(items: _deliveries, onMarkRead: _markRead, onRefresh: _fetch),
+                _NotifTab(items: _general, onMarkRead: _markRead, onRefresh: _fetch),
               ],
             ),
     );
   }
 
-  Tab _buildTab(String label, int tabIdx) {
-    final unread = _forTab(tabIdx).where((n) => n['is_read'] == false).length;
+  Tab _buildTab(String label, int unreadCount) {
     return Tab(
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(label),
-        if (unread > 0) ...[
+        if (unreadCount > 0) ...[
           const SizedBox(width: 5),
           Container(
             width: 7, height: 7,
             decoration: const BoxDecoration(
-              color: Color(0xFFEF4444), shape: BoxShape.circle),
+                color: Color(0xFFEF4444), shape: BoxShape.circle),
           ),
         ],
       ]),
@@ -159,8 +179,8 @@ class _NotificationsPageState extends State<NotificationsPage>
   }
 }
 
-// ── Payment Tab with CRUD ─────────────────────────────────────────────────────
-class _PaymentTab extends StatefulWidget {
+// ── Payment Tab ──────────────────────────────────────────────────────────────
+class _PaymentTab extends StatelessWidget {
   final List<Map<String, dynamic>> items;
   final Future<void> Function(String uuid) onMarkRead;
   final Future<void> Function() onRefresh;
@@ -168,44 +188,35 @@ class _PaymentTab extends StatefulWidget {
   const _PaymentTab({required this.items, required this.onMarkRead, required this.onRefresh});
 
   @override
-  State<_PaymentTab> createState() => _PaymentTabState();
-}
-
-class _PaymentTabState extends State<_PaymentTab> {
-
-  @override
-  void initState() {
-    super.initState();
-  }
-
-
-  @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
-      onRefresh: () async { await widget.onRefresh(); },
+      onRefresh: onRefresh,
       color: const Color(0xFF2563EB),
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const SizedBox(height: 16),
-          if (widget.items.isNotEmpty) ...[
-            Padding(
-              padding: EdgeInsets.only(left: 2, bottom: 8),
-              child: Text('Төлбөрийн мэдэгдлүүд', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Theme.of(context).textTheme.titleLarge?.color)),
+      child: items.isEmpty
+          ? const ListViewEmptyState(text: 'Төлбөрийн мэдэгдэл байхгүй')
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: items.length + 1,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 2, bottom: 12, top: 16),
+                    child: Text('Төлбөрийн мэдэгдлүүд',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Theme.of(context).textTheme.titleLarge?.color)),
+                  );
+                }
+                final n = items[index - 1];
+                return _NotifCard(n: n, onTap: () => onMarkRead(n['uuid'] as String));
+              },
             ),
-            ...widget.items.map((n) => _NotifCard(n: n, onTap: () => widget.onMarkRead(n['uuid'] as String))),
-          ] else
-            const Center(child: Padding(
-              padding: EdgeInsets.only(top: 40),
-              child: Text('Төлбөрийн мэдэгдэл байхгүй', style: TextStyle(fontSize: 13, color: Color(0xFF94A3B8))),
-            )),
-        ],
-      ),
     );
   }
 }
 
-// ── Delivery Tab — active shipments + notifications ─────────────────────────
+// ── Delivery Tab ─────────────────────────────────────────────────────────────
 class _DeliveryTab extends StatefulWidget {
   final List<Map<String, dynamic>> items;
   final Future<void> Function(String uuid) onMarkRead;
@@ -219,15 +230,9 @@ class _DeliveryTab extends StatefulWidget {
 
 class _DeliveryTabState extends State<_DeliveryTab> {
   List<Map<String, dynamic>> _activeOrders = [];
+  List<Map<String, dynamic>> _pastOrders = [];
   List<Map<String, dynamic>> _ordersItems = [];
   bool _loading = true;
-
-  static const _statusMeta = <String, Map<String, dynamic>>{
-    'confirmed':  {'label': 'Баталгаажсан',        'icon': Icons.receipt_long_rounded,     'color': Color(0xFF2563EB)},
-    'shipped':    {'label': 'Хүргэлтэнд гарсан',   'icon': Icons.local_shipping_rounded,   'color': Color(0xFF0891B2)},
-    'delivered':  {'label': 'Хүргэгдсэн',           'icon': Icons.check_circle_rounded,     'color': Color(0xFF059669)},
-    'cancelled':  {'label': 'Цуцлагдсан',           'icon': Icons.cancel_rounded,           'color': Color(0xFFEF4444)},
-  };
 
   @override
   void initState() {
@@ -236,24 +241,43 @@ class _DeliveryTabState extends State<_DeliveryTab> {
   }
 
   Future<void> _fetchOrders() async {
+    if (!mounted) return;
     setState(() => _loading = true);
     try {
       final userId = Supabase.instance.client.auth.currentUser?.id;
-      if (userId == null) { if (mounted) setState(() => _loading = false); return; }
+      if (userId == null) {
+        if (mounted) setState(() => _loading = false);
+        return;
+      }
       final data = await Supabase.instance.client
           .from('orders')
           .select('uuid, status, shipping_address, delivery_notes, grand_total, created_at')
           .eq('user_uuid', userId)
           .order('created_at', ascending: false);
 
-      final itemsData = await Supabase.instance.client
-          .from('order_items')
-          .select('order_uuid, quantity, snapshot_name, line_total')
-          .inFilter('order_uuid', data.map((e) => e['uuid']).toList());
+      final orderUuids = data.map((e) => e['uuid']).toList();
+      List<Map<String, dynamic>> itemsData = [];
+      
+      if (orderUuids.isNotEmpty) {
+        itemsData = await Supabase.instance.client
+            .from('order_items')
+            .select('order_uuid, quantity, snapshot_name, line_total')
+            .inFilter('order_uuid', orderUuids);
+      }
 
       if (mounted) {
         setState(() {
-          _activeOrders = List<Map<String, dynamic>>.from(data);
+          final allOrders = List<Map<String, dynamic>>.from(data);
+          _activeOrders = allOrders.where((o) {
+            final s = o['status'] as String? ?? '';
+            return s == 'confirmed' || s == 'shipped';
+          }).toList();
+          
+          _pastOrders = allOrders.where((o) {
+            final s = o['status'] as String? ?? '';
+            return s == 'delivered' || s == 'cancelled';
+          }).toList();
+
           _ordersItems = List<Map<String, dynamic>>.from(itemsData);
           _loading = false;
         });
@@ -262,6 +286,149 @@ class _DeliveryTabState extends State<_DeliveryTab> {
       if (mounted) setState(() => _loading = false);
     }
   }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB)));
+    }
+
+    // Explicit structural layout items calculation to avoid Nested mapping performance drops
+    final List<_ListRowItem> totalRows = [];
+
+    // 1. Active Section
+    if (_activeOrders.isEmpty) {
+      totalRows.add(_ListRowItem(type: _RowType.emptyActive));
+    } else {
+      for (var order in _activeOrders) {
+        totalRows.add(_ListRowItem(type: _RowType.activeCard, data: order));
+      }
+    }
+
+    // 2. Notifications Section
+    if (widget.items.isNotEmpty) {
+      totalRows.add(_ListRowItem(type: _RowType.header, text: 'Хүргэлтийн мэдэгдлүүд'));
+      for (var notif in widget.items) {
+        totalRows.add(_ListRowItem(type: _RowType.notifCard, data: notif));
+      }
+    }
+
+    // 3. Past Shipments Section
+    if (_pastOrders.isNotEmpty) {
+      totalRows.add(_ListRowItem(type: _RowType.header, text: 'Өмнөх хүргэлтүүд'));
+      for (var order in _pastOrders) {
+        totalRows.add(_ListRowItem(type: _RowType.pastCard, data: order));
+      }
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await widget.onRefresh();
+        await _fetchOrders();
+      },
+      color: const Color(0xFF2563EB),
+      child: ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: totalRows.length,
+        itemBuilder: (context, index) {
+          final row = totalRows[index];
+          switch (row.type) {
+            case _RowType.emptyActive:
+              return const _EmptyActiveShipmentWidget();
+            case _RowType.header:
+              return Padding(
+                padding: const EdgeInsets.only(left: 2, bottom: 8, top: 16),
+                child: Text(row.text!, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+              );
+            case _RowType.activeCard:
+              final items = _ordersItems.where((item) => item['order_uuid'] == row.data!['uuid']).toList();
+              return _ShipmentCard(order: row.data!, orderItems: items, compact: false);
+            case _RowType.pastCard:
+              final items = _ordersItems.where((item) => item['order_uuid'] == row.data!['uuid']).toList();
+              return _ShipmentCard(order: row.data!, orderItems: items, compact: true);
+            case _RowType.notifCard:
+              return _NotifCard(n: row.data!, onTap: () => widget.onMarkRead(row.data!['uuid'] as String));
+          }
+        },
+      ),
+    );
+  }
+}
+
+enum _RowType { emptyActive, header, activeCard, pastCard, notifCard }
+class _ListRowItem {
+  final _RowType type;
+  final String? text;
+  final Map<String, dynamic>? data;
+  _ListRowItem({required this.type, this.text, this.data});
+}
+
+class _EmptyActiveShipmentWidget extends StatelessWidget {
+  const _EmptyActiveShipmentWidget();
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(children: [
+        Container(
+          width: 44, height: 44,
+          decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
+          child: const Icon(Icons.local_shipping_outlined, size: 22, color: Color(0xFF94A3B8)),
+        ),
+        const SizedBox(height: 8),
+        const Text('Идэвхтэй хүргэлт байхгүй', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8))),
+      ]),
+    );
+  }
+}
+
+// ── General Notification Tab ──────────────────────────────────────────────────
+class _NotifTab extends StatelessWidget {
+  final List<Map<String, dynamic>> items;
+  final Future<void> Function(String uuid) onMarkRead;
+  final Future<void> Function() onRefresh;
+
+  const _NotifTab({required this.items, required this.onMarkRead, required this.onRefresh});
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const ListViewEmptyState(text: 'Мэдэгдэл байхгүй');
+    }
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: const Color(0xFF2563EB),
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+        itemCount: items.length,
+        itemBuilder: (ctx, i) {
+          final n = items[i];
+          return _NotifCard(n: n, onTap: () => onMarkRead(n['uuid'] as String));
+        },
+      ),
+    );
+  }
+}
+
+// ── Optimized Shipment Card ──────────────────────────────────────────────────
+class _ShipmentCard extends StatelessWidget {
+  final Map<String, dynamic> order;
+  final List<Map<String, dynamic>> orderItems;
+  final bool compact;
+
+  const _ShipmentCard({required this.order, required this.orderItems, this.compact = false});
+
+  static const _statusMeta = <String, Map<String, dynamic>>{
+    'confirmed':  {'label': 'Баталгаажсан',       'icon': Icons.receipt_long_rounded,     'color': Color(0xFF2563EB)},
+    'shipped':    {'label': 'Хүргэлтэнд гарсан',   'icon': Icons.local_shipping_rounded,   'color': Color(0xFF0891B2)},
+    'delivered':  {'label': 'Хүргэгдсэн',           'icon': Icons.check_circle_rounded,     'color': Color(0xFF059669)},
+    'cancelled':  {'label': 'Цуцлагдсан',           'icon': Icons.cancel_rounded,           'color': Color(0xFFEF4444)},
+  };
 
   String _fmt(double v) {
     final s = v.toStringAsFixed(0);
@@ -288,72 +455,6 @@ class _DeliveryTabState extends State<_DeliveryTab> {
 
   @override
   Widget build(BuildContext context) {
-    final active = _activeOrders.where((o) {
-      final s = o['status'] as String? ?? '';
-      return s == 'confirmed' || s == 'shipped';
-    }).toList();
-    final past = _activeOrders.where((o) {
-      final s = o['status'] as String? ?? '';
-      return s == 'delivered' || s == 'cancelled';
-    }).toList();
-
-    return RefreshIndicator(
-      onRefresh: () async { await widget.onRefresh(); await _fetchOrders(); },
-      color: const Color(0xFF2563EB),
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          // ── Active shipments ──
-          if (_loading)
-            Container(
-              height: 80,
-              decoration: BoxDecoration(color: Theme.of(context).cardColor, borderRadius: BorderRadius.circular(16)),
-              child: const Center(child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF2563EB))),
-            )
-          else if (active.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Column(children: [
-                Container(
-                  width: 44, height: 44,
-                  decoration: BoxDecoration(color: const Color(0xFFF1F5F9), borderRadius: BorderRadius.circular(12)),
-                  child: const Icon(Icons.local_shipping_outlined, size: 22, color: Color(0xFF94A3B8)),
-                ),
-                const SizedBox(height: 8),
-                const Text('Идэвхтэй хүргэлт байхгүй', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8))),
-              ]),
-            )
-          else
-            ...active.map((o) => _buildShipmentCard(o, _ordersItems.where((item) => item['order_uuid'] == o['uuid']).toList())),
-
-          // ── Delivery notifications ──
-          if (widget.items.isNotEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.only(left: 2, bottom: 8, top: 16),
-              child: Text('Хүргэлтийн мэдэгдлүүд', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
-            ),
-            ...widget.items.map((n) => _NotifCard(n: n, onTap: () => widget.onMarkRead(n['uuid'] as String))),
-          ],
-
-          // ── Past shipments ──
-          if (past.isNotEmpty) ...[
-            const Padding(
-              padding: EdgeInsets.only(left: 2, bottom: 8, top: 16),
-              child: Text('Өмнөх хүргэлтүүд', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
-            ),
-            ...past.map((o) => _buildShipmentCard(o, _ordersItems, compact: true)),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildShipmentCard(Map<String, dynamic> order, _ordersItems, {bool compact = false}) {
     final status = order['status'] as String? ?? 'confirmed';
     final meta = _statusMeta[status] ?? _statusMeta['confirmed']!;
     final color = meta['color'] as Color;
@@ -372,16 +473,15 @@ class _DeliveryTabState extends State<_DeliveryTab> {
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(14),
-        border: compact ? null : Border.all(color: color.withValues(alpha: 0.25)),
+        border: compact ? null : Border.all(color: color.withOpacity(0.25)),
         boxShadow: const [BoxShadow(color: Color(0x0A000000), blurRadius: 8, offset: Offset(0, 2))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        // header
         Row(children: [
           Container(
             width: 36, height: 36,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
+              color: color.withOpacity(0.12),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, size: 18, color: color),
@@ -394,7 +494,6 @@ class _DeliveryTabState extends State<_DeliveryTab> {
           ])),
           Text(_fmt(total), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1E293B))),
         ]),
-        // address
         if (addrText.isNotEmpty) ...[
           const SizedBox(height: 10),
           const Divider(height: 1, color: Color(0xFFF1F5F9)),
@@ -413,7 +512,7 @@ class _DeliveryTabState extends State<_DeliveryTab> {
               ),
             ),
         ],
-        if (_ordersItems.isNotEmpty) ...[
+        if (orderItems.isNotEmpty) ...[
           const SizedBox(height: 10),
           const Divider(height: 1, color: Color(0xFFF1F5F9)),
           const SizedBox(height: 10),
@@ -423,7 +522,7 @@ class _DeliveryTabState extends State<_DeliveryTab> {
             Text('Бүтээгдэхүүнүүд', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Theme.of(context).textTheme.titleLarge?.color)),
           ]),
           const SizedBox(height: 6),
-          ...(_ordersItems as List).map<Widget>((item) {
+          ...orderItems.map((item) {
             final name = item['snapshot_name'] as String? ?? '';
             final qty = item['quantity'] as num? ?? 0;
             final lineTotal = (item['line_total'] as num?)?.toDouble() ?? 0;
@@ -439,7 +538,6 @@ class _DeliveryTabState extends State<_DeliveryTab> {
             );
           }),
         ],
-        // notes
         if (notes.isNotEmpty && !compact) ...[
           const SizedBox(height: 8),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -453,58 +551,27 @@ class _DeliveryTabState extends State<_DeliveryTab> {
   }
 }
 
-// ── Tab body ──────────────────────────────────────────────────────────────────
-class _NotifTab extends StatelessWidget {
-  final List<Map<String, dynamic>> items;
-  final Future<void> Function(String uuid) onMarkRead;
-  final Future<void> Function() onRefresh;
-
-  const _NotifTab({
-    required this.items,
-    required this.onMarkRead,
-    required this.onRefresh,
-  });
+// ── Shared Widgets ────────────────────────────────────────────────────────────
+class ListViewEmptyState extends StatelessWidget {
+  final String text;
+  const ListViewEmptyState({super.key, required this.text});
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 64, height: 64,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE2E8F0),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Icon(Icons.notifications_none_rounded,
-                size: 30, color: Color(0xFF94A3B8)),
-          ),
-          const SizedBox(height: 14),
-          const Text('Мэдэгдэл байхгүй',
-              style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF94A3B8))),
-        ]),
-      );
-    }
-
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      color: const Color(0xFF2563EB),
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-        itemCount: items.length,
-        itemBuilder: (ctx, i) {
-          final n = items[i];
-          return _NotifCard(n: n, onTap: () => onMarkRead(n['uuid'] as String));
-        },
-      ),
+    return Center(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 64, height: 64,
+          decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(18)),
+          child: const Icon(Icons.notifications_none_rounded, size: 30, color: Color(0xFF94A3B8)),
+        ),
+        const SizedBox(height: 14),
+        Text(text, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8))),
+      ]),
     );
   }
 }
 
-// ── Notification card (expandable) ────────────────────────────────────────────
 class _NotifCard extends StatefulWidget {
   final Map<String, dynamic> n;
   final VoidCallback onTap;
@@ -515,7 +582,7 @@ class _NotifCard extends StatefulWidget {
   State<_NotifCard> createState() => _NotifCardState();
 }
 
-class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMixin {
+class _NotifCardState extends State<_NotifCard> {
   bool _expanded = false;
 
   static const _meta = <String, Map<String, dynamic>>{
@@ -567,20 +634,16 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
         setState(() => _expanded = !_expanded);
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeInOut,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.fastOutSlowIn,
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
-          color: _expanded
-              ? Theme.of(context).cardColor
-              : isUnread
-                  ? Theme.of(context).cardColor
-                  : Theme.of(context).cardColor,
+          color: Theme.of(context).cardColor,
           borderRadius: BorderRadius.circular(14),
           border: isUnread && !_expanded
-              ? Border.all(color: const Color(0xFF2563EB).withValues(alpha: 0.2))
+              ? Border.all(color: const Color(0xFF2563EB).withOpacity(0.2))
               : _expanded
-                  ? Border.all(color: color.withValues(alpha: 0.3))
+                  ? Border.all(color: color.withOpacity(0.3))
                   : null,
           boxShadow: [
             BoxShadow(
@@ -600,7 +663,7 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
                   Container(
                     width: 44, height: 44,
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
+                      color: color.withOpacity(0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(icon, color: color, size: 20),
@@ -661,14 +724,13 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
                     const SizedBox(height: 4),
                     AnimatedRotation(
                       turns: _expanded ? 0.5 : 0,
-                      duration: const Duration(milliseconds: 250),
+                      duration: const Duration(milliseconds: 200),
                       child: const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: Color(0xFF94A3B8)),
                     ),
                   ],
                 ),
               ]),
             ),
-            // ── Expanded content ──
             AnimatedCrossFade(
               firstChild: const SizedBox.shrink(),
               secondChild: Container(
@@ -688,7 +750,7 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.1),
+                          color: color.withOpacity(0.1),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -709,7 +771,7 @@ class _NotifCardState extends State<_NotifCard> with SingleTickerProviderStateMi
                 ),
               ),
               crossFadeState: _expanded ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-              duration: const Duration(milliseconds: 250),
+              duration: const Duration(milliseconds: 200),
             ),
           ],
         ),

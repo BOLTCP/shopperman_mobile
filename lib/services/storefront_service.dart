@@ -352,8 +352,7 @@ class StorefrontService {
           .select('uuid, user_uuid, role_key, is_active, created_at, invited_by')
           .eq('storefront_uuid', storefrontUuid);
       final members = List<Map<String, dynamic>>.from(membersRes);
-      if (members.isEmpty) return [];
-
+    
       final userUuids = members
           .map((m) => m['user_uuid'] as String?)
           .whereType<String>()
@@ -361,11 +360,11 @@ class StorefrontService {
 
       final profilesRes = await _db
           .from('profiles')
-          .select('uuid, name, surname, login_name, pfp_url')
+          .select('uuid, name, phone_number, surname, login_name, pfp_url, email')
           .inFilter('uuid', userUuids);
 
       final profileMap = <String, Map<String, dynamic>>{
-        for (final p in List<Map<String, dynamic>>.from(profilesRes))
+        for (final p in profilesRes)
           p['uuid'] as String: p,
       };
 

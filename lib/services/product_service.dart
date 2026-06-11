@@ -242,7 +242,6 @@ class ProductService {
           ''')
           .contains('tags', [tag])
           .order('created_at', ascending: false);
-
       return response;
     } catch (e) {
       print('Error searching products by tag: $e');
@@ -318,17 +317,48 @@ class ProductService {
     }
   }
 
-  /// Comparator: all seller offers (platform + storefronts) for one canonical
-  /// product, cheapest first. Backed by the get_product_offers() RPC.
-  static Future<List<Map<String, dynamic>>> getProductOffers(String productUuid) async {
+  static Future<List<Map<String, dynamic>>> getProductOffers(String productUuid, String? currentStorefrontUuid ) async {
+    
+    String? storeFrontUuid;
     try {
-      final response = await Supabase.instance.client
-          .rpc('get_product_offers', params: {'p_product': productUuid});
-      return List<Map<String, dynamic>>.from(response as List);
+      final storeFrontData = await Supabase.instance.client
+        .from('listings')
+        .select()
+        .eq('product_uuid', productUuid)
+        .single();
+      storeFrontUuid = storeFrontData['storefront_uuid'];
+
+    } catch (e) {
+      print("Error pulling product information: $e");
+    }
+
+    if (storeFrontUuid == null) {
+      return [];
+    }
+    
+    try {
+      List<Map<String, dynamic>> similar = await Supabase.instance.client
+        .from('listings')
+        .select('*')
+        .neq('storefront_uuid', storeFrontUuid);
+
+      List<Map<String, dynamic>> similarTruncatedForStoreFronts = similar.toSet().toList();
+      
+      for (var item in similarTruncatedForStoreFronts) {
+        final storeFront = await Supabase.instance.client
+          .from('store_front')
+          .select('*')
+          .eq('uuid', item['storefront_uuid'])
+          .single();
+        similar = similar.map((it) => {...it, 'store_front': storeFront}).toList();
+      }
+
+      return similar;
     } catch (e) {
       print('Error fetching product offers: $e');
       return [];
     }
+
   }
 
   /// Voice/text search across selectable fields: name, tags, category, sku.

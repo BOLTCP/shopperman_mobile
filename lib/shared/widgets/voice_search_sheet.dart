@@ -27,6 +27,7 @@ class _VoiceSearchSheetState extends State<_VoiceSearchSheet> {
   String _words = '';
   late String _lang; // 'mn' | 'en'
   String? _selectedLocale;
+  bool _hasPopped = false;
 
   // Direct locale IDs per language.
   static const _localeIds = {
@@ -60,16 +61,24 @@ class _VoiceSearchSheetState extends State<_VoiceSearchSheet> {
   }
 
   Future<void> _stopAndSubmit() async {
-    await _speech.stop();
-    print(_words);
+    if (_hasPopped) return;
+    try {
+      await _speech.stop();
+    } catch (e) {
+      print('Error stopping speech: $e');
+    }
+    print('Submitting voice search: "$_words"');
     if (!mounted) return;
+    _hasPopped = true;
     Navigator.of(context).pop(_words.trim().isEmpty ? null : _words.trim());
   }
 
   void _onSpeechResult(SpeechRecognitionResult result) {
     if (!mounted) return;
+    print(result);
     setState(() => _words = result.recognizedWords);
-    if (result.finalResult && _words.trim().isNotEmpty) {
+    if (result.finalResult && _words.trim().isNotEmpty && !_hasPopped) {
+      _hasPopped = true;
       Navigator.of(context).pop(_words.trim());
     }
   }

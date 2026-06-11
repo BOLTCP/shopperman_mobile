@@ -75,10 +75,18 @@ class _HomePageState extends State<HomePage> {
   Future<void> _startVoiceSearch() async {
     // Mongolian default; the sheet lets the user switch to English.
     final text = await showVoiceSearch(context, lang: 'mn');
-    if (text == null || text.trim().isEmpty) return;
-    _searchCtrl.text = text.trim();
-    setState(() {});
-    await _performSearch(text.trim());
+    print('Voice search result: "$text"');
+    if (text == null || text.trim().isEmpty) {
+      print('Voice search returned null or empty, returning early');
+      return;
+    }
+    try {
+      _searchCtrl.text = text.trim();
+      setState(() {});
+      await _performSearch(text.trim());
+    } catch (e) {
+      print('Error in voice search: $e');
+    }
   }
 
   Future<void> _performSearch(String query) async {
@@ -91,8 +99,8 @@ class _HomePageState extends State<HomePage> {
     try {
       switch (_searchMode) {
         case 'brand':
-          final allBrands = await BrandService.getBrands();
-          final br = allBrands.where((b) => (b['name'] as String? ?? '').toLowerCase().contains(q)).toList();
+          final allBrands = await BrandService.getBrands(query.trim());
+          final br = allBrands.where((b) => (b['brand_name'] as String? ?? '').toLowerCase().contains(q)).toList();
           if (mounted) setState(() { _brandResults = br; _searching = false; });
           break;
         case 'category':
@@ -453,6 +461,193 @@ class _HomePageState extends State<HomePage> {
   );
 }
 
+class _CategoryGridWidget extends StatefulWidget {
+  final Map<String, List<Map<String, dynamic>>> groupedProducts;
+  final Map<String, String> categoryNameCache;
+  final List<Map<String, String>> availableCategories;
+  final Map<String, String?> selectedBrandByCategory;
+  final Function(String, String?) onBrandSelected;
+  final Function(String, String?, String) onNavigateToCategory;
+  final bool onSaleOnly;
+  final ScrollController scrollController;
+
+  const _CategoryGridWidget({
+    required this.groupedProducts,
+    required this.categoryNameCache,
+    required this.availableCategories,
+    required this.selectedBrandByCategory,
+    required this.onBrandSelected,
+    required this.onNavigateToCategory,
+    required this.onSaleOnly,
+    required this.scrollController,
+  });
+
+  @override
+  State<_CategoryGridWidget> createState() => _CategoryGridWidgetState();
+}
+
+class _CategoryGridWidgetState extends State<_CategoryGridWidget> {
+  @override
+  Widget build(BuildContext context) {
+    final categoryKeys = widget.groupedProducts.keys.toList();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final tileWidth = (constraints.maxWidth - 32 - 12) / 2;
+        final tileHeight = tileWidth / 0.85;
+
+        return ListView.builder(
+          controller: widget.scrollController,
+          padding: const EdgeInsets.only(bottom: 8),
+          itemCount: categoryKeys.length,
+          itemBuilder: (context, index) {
+            final catPath = categoryKeys[index];
+            final products = widget.groupedProducts[catPath]!;
+            final catName = widget.categoryNameCache[catPath]
+                ?? widget.availableCategories.firstWhere(
+                     (cat) => cat['path'] == catPath,
+                     orElse: () => {'path': catPath, 'name': catPath},
+                   )['name'];
+            final catId = widget.availableCategories.firstWhere(
+              (cat) => cat['name'] == catName,
+              orElse: () => {'name': catName!, 'uuid': ''}
+            )['uuid'] ?? '';
+            final selectedBrandUuid = widget.selectedBrandByCategory[catPath];
+            final displayProducts = selectedBrandUuid != null
+                ? products.where((p) => p['brand_uuid'] == selectedBrandUuid).toList()
+                : products;
+            final pageCount = (displayProducts.length / 4).ceil();
+            final rowCount = ((displayProducts.length.clamp(1, 4)) / 2).ceil();
+            final sectionHeight = rowCount * tileHeight + (rowCount - 1) * 12.0;
+
+            return RepaintBoundary(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8.0, bottom: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 4,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF2563EB),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            catName ?? catPath,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Theme.of(context).textTheme.titleMedium?.color,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            '(${products.length})',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF94A3B8),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: UserBrandsToProduct(
+                              horizontal: true,
+                              brandsSpecificity: products.map((product) => (product['brand_uuid'] as String?) ?? '').toList(),
+                              showSelectedBrand: widget.selectedBrandByCategory[catPath],
+                              onBrandUuidSelected: (uuid) {
+                                widget.onBrandSelected(catPath, uuid);
+                              },
+                            ),
+                          ),
+                          Expanded(
+                            flex: 1,
+                            child: GestureDetector(
+                              onTap: () {
+                                widget.onNavigateToCategory(catId, catName, catPath);
+                              },
+                              child: Container(
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.all(8.0),
+                                child: Text(
+                                  'Бүгдийг үзэх >',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: Theme.of(context).colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    displayProducts.isEmpty
+                        ? Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            child: Text(
+                              'Энэ ангилалд сонгосон брэндийн бараа байхгүй',
+                              style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.bodySmall?.color),
+                            ),
+                          )
+                        : SizedBox(
+                            key: ValueKey('${catPath}_$selectedBrandUuid'),
+                            height: sectionHeight,
+                            child: PageView.builder(
+                              pageSnapping: true,
+                              itemCount: pageCount,
+                              itemBuilder: (_, pageIndex) {
+                                final start = pageIndex * 4;
+                                final end = (start + 4).clamp(0, displayProducts.length);
+                                final pageProducts = displayProducts.sublist(start, end);
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  child: GridView.count(
+                                    physics: const NeverScrollableScrollPhysics(),
+                                    padding: EdgeInsets.zero,
+                                    crossAxisCount: 2,
+                                    crossAxisSpacing: 12,
+                                    mainAxisSpacing: 12,
+                                    childAspectRatio: 0.85,
+                                    children: pageProducts.map((p) => UserProductBriefDescriptionTile(
+                                      productData: p,
+                                      categoryName: catName,
+                                      onSaleOnly: widget.onSaleOnly,
+                                    )).toList(),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                    const SizedBox(height: 8.0),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 class _DashboardPage extends StatefulWidget {
   const _DashboardPage();
 
@@ -467,26 +662,37 @@ class _DashboardPageState extends State<_DashboardPage> {
   Set<String> _selectedCategories = {};
   List<String> _items = [];
   final ScrollController _scrollController = ScrollController();
-  bool _buttonsVisible = true;
   double _lastScrollOffset = 0.0;
   Map<String, String?> _selectedBrandByCategory = {};
   bool _walletExpanded = false;
   bool _walletInfoVisible = false;
+  bool _carouselVisible = false;
   Map<String, dynamic>? _paymentMethod;
   bool _paymentLoading = false;
   List<Map<String, String>> _availableCategories = [];
   Map<String, String> _categoryNameCache = {};
+  Map<String, List<Map<String, dynamic>>> _groupedProducts = {};
   bool _routeIsActive = false;
   double _lastStockRefreshOffset = 0;
+  final ValueNotifier<bool> _buttonsVisibleNotifier = ValueNotifier<bool>(true);
 
   @override
   void initState() {
     super.initState();
-    _fetchCategories();
-    _fetchProducts();
-    _fetchFavourites();
-    _scrollController.addListener(_onScroll);
-    if (GuestService.isLoggedIn) _fetchPaymentMethod();
+   WidgetsBinding.instance.addPostFrameCallback((_) async {
+    await _fetchCategories(); 
+    
+    await Future.delayed(const Duration(milliseconds: 100));
+    await _fetchProducts();
+    
+    await Future.delayed(const Duration(milliseconds: 100));
+    await _fetchFavourites();
+  });
+  
+  _scrollController.addListener(_onScroll);
+  if (GuestService.isLoggedIn) {
+    Future.delayed(const Duration(milliseconds: 300), () => _fetchPaymentMethod());
+  }
   }
 
   @override
@@ -519,17 +725,25 @@ class _DashboardPageState extends State<_DashboardPage> {
 
   void _onScroll() {
     final offset = _scrollController.offset;
+    
     if (offset <= 0) {
-      if (_buttonsVisible) setState(() => _buttonsVisible = true);
-    } else if (offset > _lastScrollOffset + 5 && _buttonsVisible) {
-      setState(() => _buttonsVisible = false);
-    } else if (offset < _lastScrollOffset - 5 && !_buttonsVisible) {
-      setState(() => _buttonsVisible = true);
+      _buttonsVisibleNotifier.value = true;
+    } 
+    else if (offset > _lastScrollOffset + 5 && _buttonsVisibleNotifier.value) {
+      _buttonsVisibleNotifier.value = false;
+    } 
+    else if (offset < _lastScrollOffset - 5 && !_buttonsVisibleNotifier.value) {
+      _buttonsVisibleNotifier.value = true;
     }
+    
     _lastScrollOffset = offset;
+
     if (offset > _lastStockRefreshOffset + 600 && _products.isNotEmpty) {
       _lastStockRefreshOffset = offset;
-      _refreshStockForAll();
+      
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _refreshStockForAll();
+      });
     }
   }
 
@@ -565,6 +779,7 @@ class _DashboardPageState extends State<_DashboardPage> {
       if (mounted) {
         setState(() { _products = results; _isLoading = false; });
         _resolveStorefrontCategories(results);
+        _updateGrouping(results);
       }
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
@@ -594,6 +809,15 @@ class _DashboardPageState extends State<_DashboardPage> {
       }
       setState(() => _categoryNameCache = {..._categoryNameCache, ...cache});
     }
+  }
+
+  void _updateGrouping(List<Map<String, dynamic>> products) {
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final product in products) {
+      final catPath = product['category_path_string'] as String? ?? '';
+      grouped.putIfAbsent(catPath, () => []).add(product);
+    }
+    setState(() => _groupedProducts = grouped);
   }
 
   Future<void> _fetchFavourites() async {
@@ -1117,180 +1341,64 @@ class _DashboardPageState extends State<_DashboardPage> {
 
 
   Widget _buildCategoryGrid() {
-    final Map<String, List<Map<String, dynamic>>> grouped = {};
-    for (final product in _products) {
-      final catPath = product['category_path_string'] as String? ?? '';
-      grouped.putIfAbsent(catPath, () => []).add(product);
-    }
-    final categoryKeys = grouped.keys.toList();
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final tileWidth = (constraints.maxWidth - 32 - 12) / 2;
-        final tileHeight = tileWidth / 0.85;
-
-        return ListView.builder(
-          controller: _scrollController,
-          padding: EdgeInsets.only(bottom: 8),
-          itemCount: categoryKeys.length,
-          itemBuilder: (context, index) {
-            final catPath = categoryKeys[index];
-            final products = grouped[catPath]!;
-            final catName = _categoryNameCache[catPath]
-                ?? _availableCategories.firstWhere(
-                     (cat) => cat['path'] == catPath,
-                     orElse: () => {'path': catPath, 'name': catPath},
-                   )['name'];
-            final catId = _availableCategories.firstWhere(
-              (cat) => cat['cat_name'] == catName,
-              orElse: () => {'cat_name': catName!, 'uuid': ''}
-            )['uuid'];
-            final selectedBrandUuid = _selectedBrandByCategory[catPath];
-            final displayProducts = selectedBrandUuid != null
-                ? products.where((p) => p['brand_uuid'] == selectedBrandUuid).toList()
-                : products;
-            final pageCount = (displayProducts.length / 4).ceil();
-            final rowCount = ((displayProducts.length.clamp(1, 4)) / 2).ceil();
-            final sectionHeight = rowCount * tileHeight + (rowCount - 1) * 12.0;
-
-            return Padding(
-              padding: const EdgeInsets.only(top: 8.0, bottom: 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 4,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF2563EB),
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          catName ?? catPath,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Theme.of(context).textTheme.titleMedium?.color,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '(${products.length})',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: Color(0xFF94A3B8),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: UserBrandsToProduct(
-                            horizontal: true,
-                            brandsSpecificity: products.map((product) => (product['brand_uuid'] as String?) ?? '').toList(),
-                            showSelectedBrand: _selectedBrandByCategory[catPath],
-                            onBrandUuidSelected: (uuid) {
-                              setState(() {
-                                _selectedBrandByCategory[catPath] = uuid;
-                              });
-                            },
-                          ),
-                        ),
-                        Expanded(
-                          flex: 1,
-                          child: GestureDetector(
-                            onTap: () {
-                              context.push(
-                                '/user_filtered_page_navigation',
-                                extra: {
-                                  'categoryId': catId,
-                                  'categoryName': catName,
-                                  'categoryPath': catPath,
-                                },
-                              );
-                            },
-                            child: Container(
-                              alignment: Alignment.centerRight,
-                              padding: const EdgeInsets.all(8.0),
-                              child: Text(
-                                'Бүгдийг үзэх >',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  displayProducts.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          child: Text(
-                            'Энэ ангилалд сонгосон брэндийн бараа байхгүй',
-                            style: TextStyle(fontSize: 12, color: Theme.of(context).textTheme.bodySmall?.color),
-                          ),
-                        )
-                      : SizedBox(
-                          key: ValueKey('${catPath}_$selectedBrandUuid'),
-                          height: sectionHeight,
-                          child: PageView.builder(
-                            pageSnapping: true,
-                            itemCount: pageCount,
-                            itemBuilder: (_, pageIndex) {
-                              final start = pageIndex * 4;
-                              final end = (start + 4).clamp(0, displayProducts.length);
-                              final pageProducts = displayProducts.sublist(start, end);
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16),
-                                child: GridView.count(
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  padding: EdgeInsets.zero,
-                                  crossAxisCount: 2,
-                                  crossAxisSpacing: 12,
-                                  mainAxisSpacing: 12,
-                                  childAspectRatio: 0.85,
-                                  children: pageProducts.map((p) => UserProductBriefDescriptionTile(
-                                    productData: p,
-                                    categoryName: catName,
-                                    onSaleOnly: _onSaleOnly,
-                                  )).toList(),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                  /*
-                  if (index < categoryKeys.length - 1)
-                    _buildSectionSpacer(index),
-                   */
-                  const SizedBox(
-                    height: 8.0
-                  ),
-                  const HomeEventsCarousel(),
-                ],
-              ),
-            );
+    return _CategoryGridWidget(
+      groupedProducts: _groupedProducts,
+      categoryNameCache: _categoryNameCache,
+      availableCategories: _availableCategories,
+      selectedBrandByCategory: _selectedBrandByCategory,
+      onBrandSelected: (catPath, uuid) {
+        setState(() => _selectedBrandByCategory[catPath] = uuid);
+      },
+      onNavigateToCategory: (catId, catName, catPath) {
+        context.push(
+          '/user_filtered_page_navigation',
+          extra: {
+            'categoryId': catId,
+            'categoryName': catName,
+            'categoryPath': catPath,
           },
         );
       },
+      onSaleOnly: _onSaleOnly,
+      scrollController: _scrollController,
+    );
+  }
+
+  Widget _buildEventsCarousel() {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOut,
+      child: _carouselVisible
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                children: [
+                  const HomeEventsCarousel(),
+                  GestureDetector(
+                    onTap: () => setState(() => _carouselVisible = false),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: Theme.of(context).hintColor,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : GestureDetector(
+              onTap: () => setState(() => _carouselVisible = true),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Icon(
+                  Icons.keyboard_arrow_up_rounded,
+                  color: Theme.of(context).hintColor,
+                  size: 20,
+                ),
+              ),
+            ),
     );
   }
 
@@ -1300,90 +1408,94 @@ class _DashboardPageState extends State<_DashboardPage> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: Column(
         children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeInOut,
-            child: _buttonsVisible
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        child: Row(children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: _showFilterDialog,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: _selectedCategories.isNotEmpty ? const Color(0xFF1D4ED8) : const Color(0xFF2563EB),
-                                  borderRadius: BorderRadius.circular(12),
-                                  boxShadow: [BoxShadow(color: const Color(0xFF2563EB).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))],
-                                ),
-                                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  const Icon(Icons.filter_list_rounded, color: Colors.white, size: 18),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    _selectedCategories.isNotEmpty ? 'Ангилал (${_selectedCategories.length})' : 'Ангилах',
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
-                                  ),
-                                ]),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: _toggleSale,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: _onSaleOnly ? const Color(0xFFD97706) : const Color(0xFFF59E0B),
-                                  borderRadius: BorderRadius.circular(12),
-                                  boxShadow: [BoxShadow(color: const Color(0xFFF59E0B).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))],
-                                ),
-                                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Icon(_onSaleOnly ? Icons.local_offer : Icons.local_offer_rounded, color: Colors.white, size: 18),
-                                  const SizedBox(width: 6),
-                                  Text(_onSaleOnly ? 'Featured ✓' : 'Featured', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
-                                ]),
-                              ),
-                            ),
-                          ),
-                        ]),
-                      ),
-                      if (_selectedCategories.isNotEmpty)
+          ValueListenableBuilder(
+            valueListenable: _buttonsVisibleNotifier,
+            builder: (context, value, child) {
+              return AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                child: value ? child! : const SizedBox.shrink(),
+              );
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                          child: SizedBox(
-                            height: 30,
-                            child: ListView(
-                              scrollDirection: Axis.horizontal,
-                              children: _selectedCategories.map((path) {
-                                final name = _availableCategories.firstWhere((c) => c['path'] == path, orElse: () => {'name': path})['name']!;
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: Chip(
-                                    label: Text(name, style: TextStyle(color: Theme.of(context).textTheme.titleSmall?.color, fontSize: 10, fontWeight: FontWeight.w600)),
-                                    deleteIcon: const Icon(Icons.close, size: 14),
-                                    onDeleted: () {
-                                      setState(() => _selectedCategories.remove(path));
-                                      _fetchProducts();
-                                    },
-                                    visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                    backgroundColor: Theme.of(context).cardColor,
-                                    side: BorderSide.none,
-                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          child: Row(children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: _showFilterDialog,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: _selectedCategories.isNotEmpty ? const Color(0xFF1D4ED8) : const Color(0xFF2563EB),
+                                    borderRadius: BorderRadius.circular(12),
+                                    boxShadow: [BoxShadow(color: const Color(0xFF2563EB).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))],
                                   ),
-                                );
-                              }).toList(),
+                                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    const Icon(Icons.filter_list_rounded, color: Colors.white, size: 18),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      _selectedCategories.isNotEmpty ? 'Ангилал (${_selectedCategories.length})' : 'Ангилах',
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                                    ),
+                                  ]),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: _toggleSale,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: _onSaleOnly ? const Color(0xFFD97706) : const Color(0xFFF59E0B),
+                                    borderRadius: BorderRadius.circular(12),
+                                    boxShadow: [BoxShadow(color: const Color(0xFFF59E0B).withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 3))],
+                                  ),
+                                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                    Icon(_onSaleOnly ? Icons.local_offer : Icons.local_offer_rounded, color: Colors.white, size: 18),
+                                    const SizedBox(width: 6),
+                                    Text(_onSaleOnly ? 'Featured ✓' : 'Featured', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
+                                  ]),
+                                ),
+                              ),
+                            ),
+                          ]),
+                        ),
+                        if (_selectedCategories.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: SizedBox(
+                              height: 30,
+                              child: ListView(
+                                scrollDirection: Axis.horizontal,
+                                children: _selectedCategories.map((path) {
+                                  final name = _availableCategories.firstWhere((c) => c['path'] == path, orElse: () => {'name': path})['name']!;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: Chip(
+                                      label: Text(name, style: TextStyle(color: Theme.of(context).textTheme.titleSmall?.color, fontSize: 10, fontWeight: FontWeight.w600)),
+                                      deleteIcon: const Icon(Icons.close, size: 14),
+                                      onDeleted: () {
+                                        setState(() => _selectedCategories.remove(path));
+                                        _fetchProducts();
+                                      },
+                                      visualDensity: VisualDensity.compact,
+                                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      backgroundColor: Theme.of(context).cardColor,
+                                      side: BorderSide.none,
+                                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
                             ),
                           ),
-                        ),
-                    ],
-                  )
-                : const SizedBox.shrink(),
+                  ],
+            ),
           ),
           _buildCollapsibleWallet(),
           Expanded(
@@ -1401,7 +1513,12 @@ class _DashboardPageState extends State<_DashboardPage> {
                           const Text('Бүтээгдэхүүн олдсонгүй', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFF94A3B8))),
                         ]),
                       )
-                    : _buildCategoryGrid(),
+                    : Column(
+                        children: [
+                          Expanded(child: _buildCategoryGrid()),
+                          _buildEventsCarousel(),
+                        ],
+                      ),
           ),
         ],
       ),
