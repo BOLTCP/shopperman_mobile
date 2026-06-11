@@ -705,6 +705,7 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
 
                   // ── Multi-seller comparator ──────────────
                   ProductOffersComparator(
+                    categoryPath: _p['category_path_string'] as String,
                     productPrice: (widget.productData['base_price'] as num? ?? widget.productData['discount_price'] as num?).toString(),
                     productUuid: _p['uuid'] as String,
                     highlightStorefrontUuid: widget.originStorefrontUuid,

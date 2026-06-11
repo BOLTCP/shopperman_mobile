@@ -317,7 +317,7 @@ class ProductService {
     }
   }
 
-  static Future<List<Map<String, dynamic>>> getProductOffers(String productUuid, String? currentStorefrontUuid ) async {
+  static Future<List<Map<String, dynamic>>> getProductOffers(String productUuid, String? currentStorefrontUuid, String categoryPath) async {
     
     String? storeFrontUuid;
     try {
@@ -337,10 +337,13 @@ class ProductService {
     }
     
     try {
+
       List<Map<String, dynamic>> similar = await Supabase.instance.client
         .from('listings')
-        .select('*')
+        .select('*, products(*)')
         .neq('storefront_uuid', storeFrontUuid);
+
+      similar = similar.where((item) => item['products']?['category_path_string']?.contains(categoryPath) == true).toList();
 
       List<Map<String, dynamic>> similarTruncatedForStoreFronts = similar.toSet().toList();
       

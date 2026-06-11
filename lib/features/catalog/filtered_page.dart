@@ -95,8 +95,6 @@ class _UserFilteredPageNavigationState
 
   @override
   void initState() {
-    print(widget.storefrontUuid);
-    print(widget.storefrontName);
     super.initState();
     _loadProducts();
     _scrollController.addListener(_onScroll);
