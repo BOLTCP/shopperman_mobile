@@ -18,13 +18,12 @@ List<Map<String, dynamic>> filterProductsByBrandSlug(
   String? slug,
 ) {
   if (slug == null || slug.isEmpty) return products;
-  final prefix = skuPrefixForBrand(slug);
-  if (prefix == null) return products;
-  final prefixLower = prefix.toLowerCase();
-
+  
+  // Filter by brand_uuid directly instead of SKU prefix matching
+  // This works for both platform and storefront products
   products = products.where((product) {
-    final sku = (product['sku'] as String?)?.toLowerCase() ?? '';
-    return sku.split('-').contains(prefixLower);
+    final brandUuid = product['brand_uuid'] as String?;
+    return brandUuid == slug;
   }).toList();
 
   return products;

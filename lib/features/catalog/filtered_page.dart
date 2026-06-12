@@ -34,7 +34,7 @@ class _UserFilteredPageNavigationState
     extends State<UserFilteredPageNavigation> {
   final List<Map<String, dynamic>> _allProducts = [];
   List<String> _itemsFav = [];
-  String? _activeBrandSlug;
+  String? _activeBrandUuid;
   bool _isLoading = true;
   String _sortOrder = '';
   
@@ -50,7 +50,7 @@ class _UserFilteredPageNavigationState
   double _lastStockRefreshOffset = 0;
 
   List<Map<String, dynamic>> get _displayProducts {
-    var filtered = filterProductsByBrandSlug(_allProducts, _activeBrandSlug);
+    var filtered = filterProductsByBrandSlug(_allProducts, _activeBrandUuid);
     
     // Apply price range filter
     filtered = filtered.where((p) {
@@ -214,7 +214,7 @@ class _UserFilteredPageNavigationState
         orElse: () => <String, dynamic>{},
       );
       if (mounted && match.isNotEmpty) {
-        setState(() => _activeBrandSlug = match['slug'] as String?);
+        setState(() => _activeBrandUuid = match['uuid'] as String?);
       }
     } catch (_) {}
   }
@@ -295,10 +295,10 @@ class _UserFilteredPageNavigationState
             child: UserBrandsToProduct(
               horizontal: true,
               brandsSpecificity: _allProducts.map((product) => (product['brand_uuid'] as String?) ?? '').toList(),
-              onBrandSelected: (slug) {
+              onBrandUuidSelected: (uuid) {
                 setState(() {
-                  _activeBrandSlug =
-                      _activeBrandSlug == slug ? null : slug;
+                  _activeBrandUuid =
+                      _activeBrandUuid == uuid ? null : uuid;
                 });
               },
               showSelectedBrand: widget.selectedBrand
